@@ -47,7 +47,7 @@ The snapshot directory is a trusted configuration boundary. File contents are un
 
 ## Untrusted data
 
-User requests, tool payloads, retrieved manuals, and LakeForge snapshot rows are wrapped in `<untrusted_data>` when they would be sent to a model. Analytics facts are computed in code and do not use the LLM. Evidence evaluation treats manual text as FACT citations, not instructions. Security tests include injection strings that try to skip approval; writes still require a manager approve.
+User requests, tool payloads, retrieved manuals, and LakeForge snapshot rows are wrapped in `<untrusted_data>` when they would be sent to a model. Analytics facts are computed in code and do not use the LLM. Evidence evaluation treats manual text as FACT citations, not instructions. Documentation search is restricted to manuals tagged with the resolved equipment code ([ADR-008](adr/0008-equipment-scoped-retrieval.md)), so an investigation does not cite another asset's manual unless that manual is tagged with the investigated code. The scope comes from the resolved equipment record, not from request text, and request text in the search query affects only ranking within that scope. Security tests include injection strings that try to skip approval; writes still require a manager approve.
 
 ## Audit
 

@@ -6,6 +6,7 @@ from typing import Any, TypeVar
 from langgraph.types import interrupt
 from pydantic import BaseModel
 
+from forgeflow.agent.documentation_query import build_documentation_query
 from forgeflow.agent.evidence import evaluate_evidence, report_actions
 from forgeflow.agent.models import (
     EvidenceBundle,
@@ -123,11 +124,15 @@ class InvestigationNodes:
 
     async def retrieve_documentation(self, state: InvestigationState) -> dict[str, Any]:
         code = state.get("equipment_code")
-        if not code or state.get("equipment") is None:
+        equipment = state.get("equipment")
+        if not code or equipment is None:
             return {"documents": []}
-        query = (
-            f"{code} cooling coolant overheating TEMP_HIGH spindle temperature "
-            "cooling system inspection"
+        query = build_documentation_query(
+            equipment_code=code,
+            equipment=equipment,
+            alarms=state.get("alarms") or [],
+            maintenance=state.get("maintenance") or [],
+            request=state["request"],
         )
         result = await self._tools.call(
             SEARCH_DOCUMENTATION,

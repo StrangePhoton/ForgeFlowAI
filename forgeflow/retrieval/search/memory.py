@@ -1,7 +1,7 @@
 """In-memory cosine search over hashed embeddings."""
 
-from forgeflow.retrieval.embeddings import HashedEmbeddingProvider, cosine_similarity
-from forgeflow.retrieval.search.hits import SearchHit
+from forgeflow.retrieval.embeddings import HashedEmbeddingProvider, cosine_similarity, has_terms
+from forgeflow.retrieval.search.hits import SCORE_DECIMALS, SearchHit, in_equipment_scope
 
 
 class IndexedChunk:
@@ -11,6 +11,8 @@ class IndexedChunk:
 
 
 class InMemoryDocumentIndex:
+    """Same filter, score, and ordering contract as ``PgVectorSearcher``."""
+
     def __init__(
         self,
         chunks: list[IndexedChunk],
@@ -26,14 +28,21 @@ class InMemoryDocumentIndex:
         equipment_id: str | None = None,
         limit: int = 5,
     ) -> list[SearchHit]:
-        if not query.strip() or not self._chunks:
+        if not has_terms(query):
+            return []
+        candidates = [
+            item
+            for item in self._chunks
+            if in_equipment_scope(item.hit.equipment_codes, equipment_id)
+        ]
+        if not candidates:
             return []
         query_vec = self._embedder.embed_query(query)
-        scored: list[SearchHit] = []
-        for item in self._chunks:
-            score = cosine_similarity(query_vec, item.embedding)
-            if equipment_id and equipment_id in item.hit.equipment_codes:
-                score += 0.2
-            scored.append(item.hit.model_copy(update={"score": round(score, 6)}))
-        scored.sort(key=lambda hit: hit.score, reverse=True)
-        return scored[: max(1, limit)]
+        ranked = sorted(
+            ((cosine_similarity(query_vec, item.embedding), item.hit) for item in candidates),
+            key=lambda pair: (-pair[0], pair[1].source_path, pair[1].chunk_index),
+        )
+        return [
+            hit.model_copy(update={"score": round(similarity, SCORE_DECIMALS)})
+            for similarity, hit in ranked[: max(1, limit)]
+        ]

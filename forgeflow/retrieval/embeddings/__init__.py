@@ -21,7 +21,17 @@ class HashedEmbeddingProvider:
         return [_hash_embed(text, self.dimension) for text in texts]
 
 
+def has_terms(text: str) -> bool:
+    """True when ``text`` contains at least one token the embedder can hash.
+
+    Token-free text embeds to a fixed placeholder vector, so similarity against it is
+    meaningless; searchers return no hits for such queries.
+    """
+    return _TOKEN.search(text) is not None
+
+
 def cosine_similarity(left: list[float], right: list[float]) -> float:
+    """Dot product of two L2-normalized vectors, which equals their cosine similarity."""
     if not left or not right or len(left) != len(right):
         return 0.0
     dot = sum(a * b for a, b in zip(left, right, strict=True))

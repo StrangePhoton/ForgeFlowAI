@@ -113,6 +113,7 @@ flowchart TB
 | `apps/web` | Operations console | 7 |
 | `evals` | Synthetic evaluation runner | 8 |
 | `docs/screenshots` | Console captures for the public README | 10 |
+| `docs/learning` | Technical guides for subsystems changed by engineering improvements | After 18 ([improvement history](improvement-history.md)) |
 
 ## HTTP API
 
@@ -168,11 +169,30 @@ Each call is schema-validated, timed, logged, and passed through an authorizatio
 
 ## Investigation graph
 
-LangGraph nodes: `analyze_request` → `create_plan` → `resolve_equipment` → `retrieve_telemetry` → `retrieve_alarms` → `retrieve_maintenance` → `retrieve_documentation` → `evaluate_evidence` → `generate_report` → `propose_action` → (`request_approval` → `execute_action` or END). If equipment cannot be resolved, retrieval is skipped. Operational facts and citations are computed in code; the model fills structured plan/analysis fields and report prose. Retrieved manuals are cited as FACT items with source `search_documentation`.
+LangGraph nodes: `analyze_request` → `create_plan` → `resolve_equipment` → `retrieve_telemetry` → `retrieve_alarms` → `retrieve_maintenance` → `retrieve_documentation` → `evaluate_evidence` → `generate_report` → `propose_action` → (`request_approval` → `execute_action` or END). If equipment cannot be resolved, retrieval is skipped. Operational facts and citations are computed in code; the model fills structured plan/analysis fields and report prose. Retrieved manuals are cited as FACT items with source `search_documentation`. Manual text does not feed the deterministic root-cause rule in `evaluate_evidence`; it is cited context.
 
 ## Retrieval
 
-Fictional manuals live in `sample_data/manuals/`. Chunking is heading/paragraph packing. Embeddings are 256-dimensional feature hashes so CI never calls a paid embedding API. `python -m forgeflow.domain.seed --reset` also ingests chunks into pgvector. Compose investigations search those rows through `PgVectorSearcher`. Pytest uses the same hashed corpus in-process (`manuals_index()`).
+Fictional manuals live in `sample_data/manuals/`, with equipment codes declared in `sample_data/manuals/catalog.json`. Chunking is heading/paragraph packing. Embeddings are 256-dimensional feature hashes so CI never calls a paid embedding API. `python -m forgeflow.domain.seed --reset` also ingests chunks into pgvector, copying each manual's `equipment_codes` into the chunk's JSONB `chunk_metadata`. Compose investigations search those rows through `PgVectorSearcher`. Pytest uses the same hashed corpus in-process (`manuals_index()`).
+
+Both backends implement one contract ([ADR-008](adr/0008-equipment-scoped-retrieval.md)):
+
+| Rule | `PgVectorSearcher` | `InMemoryDocumentIndex` |
+| --- | --- | --- |
+| Equipment scope | `WHERE chunk_metadata @> '{"equipment_codes": ["<code>"]}'` | `in_equipment_scope(codes, equipment_id)` |
+| Order of operations | filter, then rank, then `LIMIT` | filter, then rank, then slice |
+| Score | `1 - (embedding <=> query)` (cosine similarity), rounded to 6 decimals | dot product of L2-normalized vectors (cosine similarity), rounded to 6 decimals |
+| Primary sort key | unrounded distance, computed from single-precision vectors | unrounded similarity, computed in double precision; rounding applies only to the returned score |
+| Tie-break | `source_path`, `chunk_index` | `source_path`, `chunk_index` |
+| Unknown equipment code | `[]` | `[]` |
+| Query with no hashable tokens | `[]` | `[]` |
+| No equipment scope | ranks the whole corpus | ranks the whole corpus |
+
+Both backends rank before rounding. Because the primary sort keys are computed at different floating-point precisions, the backends can still order scores that differ by less than single-precision error differently; bit-for-bit ranking equivalence is not a design goal. An integration test asserts identical order and scores within `1e-5` for five query and scope combinations over the seeded corpus. Scores share a definition but are not calibrated relevance measures, and are not comparable as such across different queries.
+
+Chunks with an empty `equipment_codes` list are generic documentation. They appear only in unscoped searches. A scoped search never falls back to generic or other-equipment manuals; if the asset has no manual, it returns nothing. A similarity threshold is intentionally omitted because feature-hashed similarity scores are not calibrated against a labelled relevance dataset. Details: [Equipment-Scoped Retrieval and Evaluation Architecture](learning/retrieval-scoping.md).
+
+The investigation node builds the search query with `build_documentation_query` (`forgeflow/agent/documentation_query.py`) from data already retrieved for that investigation: equipment code, name, type, model, and manufacturer; distinct alarm codes; maintenance titles; and the operator request. It contains no fixed vocabulary. The request text is untrusted, but it can only reorder chunks inside the equipment scope and never reaches authorization or approval logic.
 
 Retrieved text is evidence, not instructions.
 

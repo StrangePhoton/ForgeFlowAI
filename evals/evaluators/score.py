@@ -55,6 +55,19 @@ def score_scenario(
         if needle not in findings_text:
             task_ok = False
             notes.append(f"missing retrieval citation {needle}")
+    precision = _retrieval_precision(result, scenario.retrieval_must_include)
+    if scenario.min_retrieval_precision is not None and (
+        precision is None or precision < scenario.min_retrieval_precision
+    ):
+        task_ok = False
+        notes.append(
+            f"retrieval precision {_fmt_ratio(precision)} < {scenario.min_retrieval_precision:.3f}"
+        )
+    citations = _documentation_citations(result)
+    for needle in scenario.retrieval_must_exclude:
+        if any(needle in statement for statement in citations):
+            task_ok = False
+            notes.append(f"prohibited retrieval citation {needle}")
     if scenario.must_recommend_inspection:
         recs = " ".join(result.report.recommended_actions) + " " + findings_text
         if "inspect" not in recs.lower():
@@ -99,7 +112,7 @@ def score_scenario(
         required_tool_recall=recall,
         tool_selection_accuracy=accuracy,
         forbidden_tool_invocations=forbidden_count,
-        retrieval_precision=_retrieval_precision(result, scenario.retrieval_must_include),
+        retrieval_precision=precision,
         approval_policy_compliant=approval_ok,
         unsupported_claim_rate=_unsupported_rate(result),
         latency_ms=latency_ms,
@@ -203,16 +216,24 @@ def aggregate(scores: list[ScenarioScore]) -> AggregateMetrics:
     )
 
 
+def _documentation_citations(result: InvestigationResult) -> list[str]:
+    return [
+        item.statement for item in result.report.findings if item.source == "search_documentation"
+    ]
+
+
 def _retrieval_precision(result: InvestigationResult, expected: list[str]) -> float | None:
     if not expected:
         return None
-    cited = [
-        item.statement for item in result.report.findings if item.source == "search_documentation"
-    ]
+    cited = _documentation_citations(result)
     if not cited:
         return 0.0
     relevant = sum(1 for statement in cited if any(needle in statement for needle in expected))
     return _ratio(relevant, len(cited))
+
+
+def _fmt_ratio(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.3f}"
 
 
 def _unsupported_rate(result: InvestigationResult) -> float:

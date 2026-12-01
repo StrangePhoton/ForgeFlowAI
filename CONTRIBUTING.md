@@ -1,6 +1,6 @@
 # Contributing
 
-ForgeFlow AI is developed in vertical slices. Milestone 10 is the current baseline: keep the repository bootable with `docker compose up`, a passing test suite, CNC-042 investigations, the operations console, `python -m evals`, `/metrics` populated from real operations, and docs that match what actually runs.
+ForgeFlow AI is developed in vertical slices. Milestone 10 established the core baseline, and Milestone 18 added the LakeForge snapshot consumer. Keep the repository bootable with `docker compose up`, a passing test suite, CNC-042 investigations, the operations console, `python -m evals`, `/metrics` populated from real operations, and docs that match what actually runs.
 
 Report security issues using [SECURITY.md](SECURITY.md), not a public bug ticket. Recapture console images using [docs/screenshots/README.md](docs/screenshots/README.md).
 

@@ -47,11 +47,12 @@ Industrial investigations mix noisy operational data, technical manuals, and wri
 - LangGraph investigation: request → plan → retrieve operational data and manuals → evidence → report → propose write → interrupt → execute
 - Separate read-only operational analytics workflow over pinned LakeForge snapshots (not a live query)
 - Hashed embeddings (no paid embedding API) stored with pgvector; Compose investigations search those rows, tests use the same hashed corpus in-process
+- Equipment-scoped documentation search: both backends filter by the resolved equipment code before ranking, report cosine similarity, and build the query from the investigation's own data
 - Deterministic approval policy plus RBAC: `create_work_order` needs `tools:write` and a human grant of that investigation's idempotency key
 - Bearer-token login with viewer / engineer / maintenance_manager / admin roles; retrieved text cannot skip those checks
 - LLM provider abstraction for OpenAI, Ollama, and an in-process mock (tests and the Compose default never call a paid API)
 - React operations console: login, dashboard, investigation, evidence, tool calls, approval queue, operational analytics, audit log
-- Synthetic evaluation harness (`python -m evals`) with JSON and Markdown reports from actual runs
+- Synthetic evaluation harness (`python -m evals`) with JSON and Markdown reports from actual runs; retrieval precision and prohibited-manual checks determine scenario pass/fail
 - OpenTelemetry metrics for HTTP, agent runs, tools, retrieval, LLM calls, and approvals; Prometheus scrape at `/metrics`
 - Docker Compose Prometheus (9090) and Grafana (3001) with a ForgeFlow operations dashboard
 - pytest, ruff, mypy, Vitest, and a GitHub Actions workflow
@@ -154,6 +155,36 @@ An investigation for CNC-042 should produce FACT / INFERENCE / RECOMMENDATION fi
 
 Step-by-step recording script: [docs/demo.md](docs/demo.md).
 
+## Engineering improvements
+
+A December 2026 engineering audit produced a set of findings. Each is tracked with its status, measurements, and verification record in [docs/improvement-history.md](docs/improvement-history.md).
+
+**Equipment-scoped retrieval and evaluation gates (FF-01, FF-07).** FF-07 is implemented and verified. FF-01 is implemented; verification of the HTTP-to-pgvector path and the Compose stack is outstanding.
+
+- **Problem.** A CNC-042 investigation cited the conveyor-belt and pump-seal manuals as evidence. Documentation search boosted the matching equipment instead of filtering, so unrelated chunks filled the top five. The pgvector backend reported a constant score (1.0, or 1.2 for a match) instead of a similarity, and every asset was searched with CNC cooling vocabulary. The evaluation harness measured precision 0.5 for CNC-042 and still passed the scenario.
+- **Impact.** Root-cause determination was not affected; it comes from deterministic telemetry, alarm, and maintenance rules. Operators, however, saw unrelated manuals presented as facts, and those manuals reached the LLM prompt that writes the report summary.
+- **Change.**
+  - Both search backends restrict results to the resolved equipment code before ranking and limiting. pgvector uses a JSONB `@>` predicate in `WHERE`.
+  - Both report cosine similarity and return nothing for unknown codes.
+  - The query is built from the equipment record, alarm codes, maintenance titles, and the request.
+  - Evaluation scenarios can require a minimum retrieval precision and prohibit specific manuals.
+- **Alternatives.** A similarity threshold, a stronger boost, post-filtering, hybrid search, a reranker, and a local embedding model were considered and not adopted: the defect was caused by scope rather than embedding quality, and feature-hashed scores are not calibrated. See [ADR-008](docs/adr/0008-equipment-scoped-retrieval.md).
+- **Trade-offs.** An asset without a manual receives no documentation citations. Generic, untagged documents appear only in unscoped search. There is no relevance threshold, and scope does not guarantee that a cited chunk is semantically relevant.
+- **Verification.** Unit and pgvector integration tests cover scope, backend parity for five query and scope combinations, and the evaluation gates, including a replay of the original defect. With the mock provider, `python -m evals` reports retrieval precision 1.0 for CNC-042 and PUMP-AX200 on the four-chunk synthetic corpus. The command returns exit code 1 when any scenario fails, after writing its reports, so the CI evaluation step enforces scenario outcomes ([details](docs/evaluation.md#exit-codes)).
+
+Technical description: [Equipment-Scoped Retrieval and Evaluation Architecture](docs/learning/retrieval-scoping.md).
+
+## Known limitations and roadmap
+
+Current limitations:
+
+- The plant, manuals, and LakeForge snapshots are synthetic. The default LLM provider is an in-process mock, so the evaluation suite is a deterministic regression suite, not an assessment of model quality.
+- Retrieval uses 256-dimensional feature-hashed embeddings over three manuals. It provides exact equipment scoping, not semantic search quality.
+- LakeForge integration reads pinned snapshot files; there is no live query path.
+- Authentication uses demo accounts and HMAC bearer tokens. It is not a production identity provider, and `/metrics` is unauthenticated. See [SECURITY.md](SECURITY.md).
+
+Planned improvements from the audit include serialized approval decisions and approver integrity (FF-02 to FF-04), drift detection for vendored LakeForge contracts (XR-01), runtime and security hardening (FF-05, FF-06), and reproducible dependency builds (FF-09). These are not implemented. Status and scope: [docs/improvement-history.md](docs/improvement-history.md).
+
 ## Local checks (without Docker)
 
 Python 3.12+ is required. On Windows, create a venv and install extras:
@@ -174,7 +205,7 @@ npm test
 npm run build
 ```
 
-Integration tests skip automatically when PostgreSQL is not reachable. Against a migrated database:
+Integration tests skip automatically when PostgreSQL is not reachable. On Windows with PostgreSQL reachable, the two tests in `tests/integration/test_workflow_persistence.py` fail because psycopg's async mode cannot use the default `ProactorEventLoop`; CI runs on Ubuntu. Against a migrated database:
 
 ```powershell
 alembic upgrade head

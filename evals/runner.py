@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import json
 import os
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
@@ -97,7 +98,20 @@ def main(argv: list[str] | None = None) -> int:
     print(json_path)
     print(md_path)
     print(f"task_completion_rate={report.metrics.task_completion_rate:.3f}")
+    failed = failed_scenarios(report)
+    if failed:
+        print(f"failed scenarios: {', '.join(failed)}", file=sys.stderr)
+        return 1
     return 0
+
+
+def failed_scenarios(report: EvalReport) -> list[str]:
+    """Scenarios that missed their acceptance criteria or the approval policy."""
+    return [
+        item.id
+        for item in report.scenarios
+        if not (item.task_completed and item.approval_policy_compliant)
+    ]
 
 
 async def _run_scenario(scenario: Scenario, llm: LLMProvider) -> ScenarioScore:
@@ -179,14 +193,14 @@ def _render_markdown(report: EvalReport) -> str:
         "",
         "## Scenarios",
         "",
-        "| ID | Completed | Status | Recall | Forbidden | Latency ms |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| ID | Completed | Status | Recall | Retrieval precision | Forbidden | Latency ms |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for item in report.scenarios:
         lines.append(
             f"| {item.id} | {item.task_completed} | {item.status} | "
-            f"{item.required_tool_recall:.2f} | {item.forbidden_tool_invocations} | "
-            f"{item.latency_ms:.1f} |"
+            f"{item.required_tool_recall:.2f} | {_fmt(item.retrieval_precision)} | "
+            f"{item.forbidden_tool_invocations} | {item.latency_ms:.1f} |"
         )
         if item.notes:
             lines.append("")

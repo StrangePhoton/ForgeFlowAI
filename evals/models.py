@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 InvestigationStatus = Literal["completed", "awaiting_approval", "rejected"]
 
@@ -22,10 +22,20 @@ class Scenario(BaseModel):
     expect_evidence_sufficient: bool | None = None
     required_finding_kinds: list[str] = Field(default_factory=list)
     retrieval_must_include: list[str] = Field(default_factory=list)
+    retrieval_must_exclude: list[str] = Field(default_factory=list)
+    """Substrings (manual paths) no `search_documentation` citation may contain."""
+    min_retrieval_precision: float | None = Field(default=None, ge=0.0, le=1.0)
+    """Minimum share of documentation citations matching `retrieval_must_include`."""
     must_recommend_inspection: bool = False
     approve_after: bool = False
     expected_status_after_approve: InvestigationStatus | None = None
     expect_work_order_after_approve: bool | None = None
+
+    @model_validator(mode="after")
+    def _precision_needs_relevance(self) -> "Scenario":
+        if self.min_retrieval_precision is not None and not self.retrieval_must_include:
+            raise ValueError("min_retrieval_precision requires retrieval_must_include")
+        return self
 
 
 class Dataset(BaseModel):
