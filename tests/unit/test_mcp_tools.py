@@ -8,6 +8,7 @@ from forgeflow.domain.seed.constants import CNC_CODE, DEMO_CLOCK, TEMP_HIGH_CODE
 from forgeflow.domain.seed.generate import generate_plant
 from forgeflow.errors import (
     NotFoundError,
+    ProductRefusedError,
     ToolAuthorizationError,
     ToolTimeoutError,
     ToolValidationError,
@@ -17,13 +18,17 @@ from forgeflow.mcp.registry import ToolRegistry
 from forgeflow.mcp.runtime import build_tool_gateway
 from forgeflow.mcp.schemas import (
     CREATE_WORK_ORDER,
+    DESCRIBE_DATA_PRODUCT,
     GET_ALARM_HISTORY,
     GET_EQUIPMENT,
     GET_MAINTENANCE_HISTORY,
     GET_SENSOR_HISTORY,
+    LIST_DATA_PRODUCTS,
+    QUERY_DATA_PRODUCT,
     SEARCH_DOCUMENTATION,
 )
 from forgeflow.services.snapshot import InMemoryIndustrialReader
+from tests.lakeforge_support import catalog_for
 
 
 def _reader() -> InMemoryIndustrialReader:
@@ -86,12 +91,17 @@ async def test_gateway_lists_required_tools() -> None:
         GET_MAINTENANCE_HISTORY,
         SEARCH_DOCUMENTATION,
         CREATE_WORK_ORDER,
+        LIST_DATA_PRODUCTS,
+        DESCRIBE_DATA_PRODUCT,
+        QUERY_DATA_PRODUCT,
     }
     by_name = {item.name: item for item in tools}
     assert by_name[GET_EQUIPMENT].server == "forgeflow-equipment"
     assert by_name[GET_MAINTENANCE_HISTORY].server == "forgeflow-maintenance"
     assert by_name[SEARCH_DOCUMENTATION].server == "forgeflow-documentation"
     assert by_name[CREATE_WORK_ORDER].server == "forgeflow-maintenance"
+    assert by_name[LIST_DATA_PRODUCTS].server == "forgeflow-data-products"
+    assert by_name[QUERY_DATA_PRODUCT].server == "forgeflow-data-products"
     assert "equipment_id" in by_name[GET_EQUIPMENT].input_schema.get("properties", {})
 
 
@@ -109,3 +119,10 @@ async def test_gateway_history_tools_for_cnc() -> None:
     assert telemetry["count"] > 100
     assert any(item["code"] == TEMP_HIGH_CODE for item in alarms["items"])
     assert any(item["title"] == "Cooling system inspection" for item in maintenance["items"])
+
+
+@pytest.mark.asyncio
+async def test_gateway_refuses_unpublished_product(tmp_path) -> None:
+    gateway = build_tool_gateway(_reader(), catalog=catalog_for(tmp_path))
+    with pytest.raises(ProductRefusedError, match="no daily grain"):
+        await gateway.call(DESCRIBE_DATA_PRODUCT, {"product": "fleet.vehicle_utilization_daily"})

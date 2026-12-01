@@ -12,6 +12,7 @@ export function Layout() {
             Dashboard
           </NavLink>
           {can("investigations:create") ? <NavLink to="/investigations/new">New investigation</NavLink> : null}
+          {can("investigations:create") ? <NavLink to="/analytics">Operational analytics</NavLink> : null}
           <NavLink to="/approvals">Approvals</NavLink>
           <NavLink to="/audit">Audit log</NavLink>
         </nav>

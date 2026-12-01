@@ -13,6 +13,9 @@ htmlcov
 .env.*
 !.env.example
 tests
+!tests/fixtures
+!tests/fixtures/lakeforge
+!tests/fixtures/lakeforge/**
 docs
 evals/reports
 evals/**/__pycache__

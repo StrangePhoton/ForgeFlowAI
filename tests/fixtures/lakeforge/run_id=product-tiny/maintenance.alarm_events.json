@@ -1,0 +1,60 @@
+{
+  "product": "maintenance.alarm_events",
+  "run_id": "product-tiny",
+  "columns": [
+    "alarm_id",
+    "vehicle_id",
+    "event_id",
+    "alarm_code",
+    "severity",
+    "raised_at",
+    "_landing_run_id"
+  ],
+  "rows": [
+    {
+      "alarm_id": "ALM-000001",
+      "vehicle_id": "VEH-0001",
+      "event_id": "EVT-0001-000004",
+      "alarm_code": "IDLE_EXCESS",
+      "severity": "warning",
+      "raised_at": "2026-01-12T06:45:00+00:00",
+      "_landing_run_id": "product-tiny"
+    },
+    {
+      "alarm_id": "ALM-000002",
+      "vehicle_id": "VEH-0001",
+      "event_id": "EVT-0001-000004",
+      "alarm_code": "SERVICE_DUE",
+      "severity": "high",
+      "raised_at": "2026-01-12T06:45:00+00:00",
+      "_landing_run_id": "product-tiny"
+    },
+    {
+      "alarm_id": "ALM-000003",
+      "vehicle_id": "VEH-0002",
+      "event_id": "EVT-0002-000004",
+      "alarm_code": "IDLE_EXCESS",
+      "severity": "warning",
+      "raised_at": "2026-01-12T06:45:00+00:00",
+      "_landing_run_id": "product-tiny"
+    },
+    {
+      "alarm_id": "ALM-000004",
+      "vehicle_id": "VEH-0003",
+      "event_id": "EVT-0003-000004",
+      "alarm_code": "IDLE_EXCESS",
+      "severity": "warning",
+      "raised_at": "2026-01-12T06:45:00+00:00",
+      "_landing_run_id": "product-tiny"
+    },
+    {
+      "alarm_id": "ALM-000005",
+      "vehicle_id": "VEH-0004",
+      "event_id": "EVT-0004-000004",
+      "alarm_code": "IDLE_EXCESS",
+      "severity": "warning",
+      "raised_at": "2026-01-12T06:45:00+00:00",
+      "_landing_run_id": "product-tiny"
+    }
+  ]
+}

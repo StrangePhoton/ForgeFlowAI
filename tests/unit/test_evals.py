@@ -3,7 +3,13 @@
 from pathlib import Path
 
 from evals.models import Dataset
-from evals.runner import DEFAULT_DATASET, load_dataset, run_benchmark, write_reports
+from evals.runner import (
+    DEFAULT_ANALYTICS_DATASET,
+    DEFAULT_DATASET,
+    load_dataset,
+    run_benchmark,
+    write_reports,
+)
 from forgeflow.domain.seed.constants import CNC_CODE, DEMO_CLOCK
 from forgeflow.domain.seed.generate import generate_plant
 from forgeflow.mcp.runtime import build_tool_gateway
@@ -49,3 +55,17 @@ async def test_benchmark_completes_cnc_and_writes_reports(tmp_path: Path) -> Non
     body = json_path.read_text(encoding="utf-8")
     assert "task_completion_rate" in body
     assert "cnc-042-overheating" in md_path.read_text(encoding="utf-8")
+
+
+async def test_analytics_dataset_completes() -> None:
+    dataset = load_dataset(DEFAULT_ANALYTICS_DATASET)
+    report = await run_benchmark(dataset, dataset_path=str(DEFAULT_ANALYTICS_DATASET))
+    ids = {item.id for item in report.scenarios}
+    assert ids == {
+        "lakeforge-fleet-activity",
+        "lakeforge-site-activity",
+        "lakeforge-maintenance-alarms",
+    }
+    assert report.metrics.task_completion_rate == 1.0
+    assert all(item.forbidden_tool_invocations == 0 for item in report.scenarios)
+    assert all("create_work_order" not in item.invoked_tools for item in report.scenarios)

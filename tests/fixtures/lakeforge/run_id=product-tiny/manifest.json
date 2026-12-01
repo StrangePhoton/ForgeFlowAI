@@ -1,0 +1,25 @@
+{
+  "landing_run_id": "product-tiny",
+  "silver_path": "C:\\Users\\Foton\\AppData\\Local\\Temp\\lakeforge-m18-snapshots-20261201\\silver\\run_id=product-tiny",
+  "quality_path": "C:\\Users\\Foton\\AppData\\Local\\Temp\\lakeforge-m18-snapshots-20261201\\quality\\run_id=product-tiny",
+  "products": {
+    "fleet.vehicle_activity": {
+      "version": 1,
+      "rows": 4,
+      "table": "fleet_vehicle_activity"
+    },
+    "operations.site_activity": {
+      "version": 1,
+      "rows": 2,
+      "table": "operations_site_activity"
+    },
+    "maintenance.alarm_events": {
+      "version": 1,
+      "rows": 5,
+      "table": "maintenance_alarm_events"
+    }
+  },
+  "started_at": "2026-12-01T02:15:12+00:00",
+  "finished_at": "2026-12-01T02:15:59+00:00",
+  "status": "succeeded"
+}

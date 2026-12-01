@@ -13,11 +13,15 @@ GET_ALARM_HISTORY = "get_alarm_history"
 GET_MAINTENANCE_HISTORY = "get_maintenance_history"
 SEARCH_DOCUMENTATION = "search_documentation"
 CREATE_WORK_ORDER = "create_work_order"
+LIST_DATA_PRODUCTS = "list_data_products"
+DESCRIBE_DATA_PRODUCT = "describe_data_product"
+QUERY_DATA_PRODUCT = "query_data_product"
 
 EQUIPMENT_TOOLS = (GET_EQUIPMENT, GET_SENSOR_HISTORY, GET_ALARM_HISTORY)
 MAINTENANCE_TOOLS = (GET_MAINTENANCE_HISTORY, CREATE_WORK_ORDER)
 DOCUMENTATION_TOOLS = (SEARCH_DOCUMENTATION,)
-ALL_TOOLS = EQUIPMENT_TOOLS + MAINTENANCE_TOOLS + DOCUMENTATION_TOOLS
+DATA_PRODUCT_TOOLS = (LIST_DATA_PRODUCTS, DESCRIBE_DATA_PRODUCT, QUERY_DATA_PRODUCT)
+ALL_TOOLS = EQUIPMENT_TOOLS + MAINTENANCE_TOOLS + DOCUMENTATION_TOOLS + DATA_PRODUCT_TOOLS
 
 
 class EquipmentIdInput(BaseModel):
@@ -72,6 +76,14 @@ class CreateWorkOrderInput(BaseModel):
     priority: str = Field(default="high", min_length=1, max_length=16)
     idempotency_key: str = Field(min_length=1, max_length=128)
     source_investigation_id: str | None = None
+
+
+class EmptyInput(BaseModel):
+    pass
+
+
+class DataProductNameInput(BaseModel):
+    product: str = Field(min_length=1, max_length=128)
 
 
 class ToolInfo(BaseModel):

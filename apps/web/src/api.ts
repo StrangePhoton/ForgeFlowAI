@@ -1,4 +1,6 @@
 import type {
+  AnalyticsIntent,
+  AnalyticsResult,
   AuditEvent,
   InvestigationResult,
   Me,
@@ -141,6 +143,13 @@ export async function decideApproval(
   return request(`/approvals/${id}/${decision}`, {
     method: "POST",
     body: JSON.stringify({ decision, ...extras }),
+  });
+}
+
+export async function runAnalytics(intent: AnalyticsIntent, note = ""): Promise<AnalyticsResult> {
+  return request("/analytics", {
+    method: "POST",
+    body: JSON.stringify({ intent, request: note }),
   });
 }
 

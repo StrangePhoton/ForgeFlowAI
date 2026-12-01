@@ -113,7 +113,7 @@ class InvestigationRunner:
                     record_approval_request()
                 return result
         finally:
-            record_agent_run(outcome, perf_counter() - started)
+            record_agent_run(outcome, perf_counter() - started, workflow="investigation")
 
     async def _invoke(self, payload: Any, config: dict[str, Any]) -> dict[str, Any]:
         try:

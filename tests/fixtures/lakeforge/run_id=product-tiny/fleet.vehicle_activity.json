@@ -1,0 +1,76 @@
+{
+  "product": "fleet.vehicle_activity",
+  "run_id": "product-tiny",
+  "columns": [
+    "vehicle_id",
+    "site_id",
+    "asset_type",
+    "model_code",
+    "status",
+    "event_count",
+    "timed_event_count",
+    "first_event_time",
+    "last_event_time",
+    "alarm_count",
+    "work_order_count",
+    "_landing_run_id"
+  ],
+  "rows": [
+    {
+      "vehicle_id": "VEH-0001",
+      "site_id": "SITE-ALPHA",
+      "asset_type": "haul_truck",
+      "model_code": "HT-240",
+      "status": "active",
+      "event_count": 20,
+      "timed_event_count": 20,
+      "first_event_time": "2026-01-12T06:00:00+00:00",
+      "last_event_time": "2026-01-12T11:45:00+00:00",
+      "alarm_count": 2,
+      "work_order_count": 1,
+      "_landing_run_id": "product-tiny"
+    },
+    {
+      "vehicle_id": "VEH-0002",
+      "site_id": "SITE-BRAVO",
+      "asset_type": "excavator",
+      "model_code": "EX-90",
+      "status": "active",
+      "event_count": 21,
+      "timed_event_count": 21,
+      "first_event_time": "2026-01-12T06:00:00+00:00",
+      "last_event_time": "2026-01-12T11:45:00+00:00",
+      "alarm_count": 1,
+      "work_order_count": 0,
+      "_landing_run_id": "product-tiny"
+    },
+    {
+      "vehicle_id": "VEH-0003",
+      "site_id": "SITE-ALPHA",
+      "asset_type": "wheel_loader",
+      "model_code": "WL-160",
+      "status": "active",
+      "event_count": 21,
+      "timed_event_count": 21,
+      "first_event_time": "2026-01-12T06:00:00+00:00",
+      "last_event_time": "2026-01-12T11:45:00+00:00",
+      "alarm_count": 1,
+      "work_order_count": 0,
+      "_landing_run_id": "product-tiny"
+    },
+    {
+      "vehicle_id": "VEH-0004",
+      "site_id": "SITE-BRAVO",
+      "asset_type": "dozer",
+      "model_code": "DZ-120",
+      "status": "active",
+      "event_count": 22,
+      "timed_event_count": 22,
+      "first_event_time": "2026-01-12T06:00:00+00:00",
+      "last_event_time": "2026-01-12T11:45:00+00:00",
+      "alarm_count": 1,
+      "work_order_count": 0,
+      "_landing_run_id": "product-tiny"
+    }
+  ]
+}

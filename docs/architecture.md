@@ -10,8 +10,10 @@ Implemented now:
 - Equipment registry and history APIs under `/api/v1/equipment`
 - Investigation API `POST /api/v1/investigations`, `GET /api/v1/investigations`, and `GET /api/v1/investigations/{id}`
 - Approval queue `GET /api/v1/approvals` plus approve/reject resume endpoints
-- MCP equipment, maintenance, and documentation servers wrapping `IndustrialQueryService` / retrieval
+- Operational analytics `POST /api/v1/analytics` (request-scoped, not persisted)
+- MCP equipment, maintenance, documentation, and data-product servers wrapping `IndustrialQueryService` / retrieval / pinned LakeForge snapshots
 - LangGraph investigation graph with retrieval, write proposal, `interrupt()`, and execute
+- Separate read-only LangGraph analytics graph that cannot create work orders
 - LLM provider adapters: OpenAI, Ollama, in-process mock
 - Hashed embeddings, chunked fictional manuals, pgvector persistence, in-memory search for tests
 - Deterministic `ApprovalGate`: `create_work_order` is denied until a human grants the idempotency key
@@ -32,7 +34,7 @@ Implemented now:
 - Public-repository polish: README screenshots, demo walkthrough, `SECURITY.md`, contributing and local-setup docs
 - Compose persists investigations, approvals, audit events, and login in PostgreSQL; live retrieval uses pgvector
 
-This is the last planned vertical slice. Further work is maintenance, not a new milestone.
+Milestone 18 adds a snapshot-based LakeForge consumer: vendored product contracts, an in-process `forgeflow-data-products` MCP server, and a separate read-only analytics graph. It does not replace the CNC-042 investigation path.
 
 ## Target runtime
 
@@ -55,12 +57,14 @@ flowchart TB
         EqMCP[Equipment MCP]
         MaintMCP[Maintenance MCP]
         DocMCP[Documentation MCP]
+        DataMCP[Data-product MCP]
     end
 
     subgraph data [Data]
         PG[(PostgreSQL)]
         Vec[pgvector chunks]
         CKPT[Graph checkpoints]
+        Snap[Pinned LakeForge snapshots]
     end
 
     Web --> HTTP
@@ -72,6 +76,8 @@ flowchart TB
     Graph --> EqMCP
     Graph --> MaintMCP
     Graph --> DocMCP
+    HTTP --> DataMCP
+    DataMCP --> Snap
     EqMCP --> PG
     MaintMCP --> PG
     DocMCP --> Vec
@@ -103,6 +109,7 @@ flowchart TB
 | `forgeflow/agent` | LangGraph, providers, prompts, policy | 3 / 5 |
 | `forgeflow/retrieval` | Ingestion, embeddings, search | 4 |
 | `forgeflow/security` | Authn, RBAC, tool authz | 6 |
+| `forgeflow/lakehouse` | LakeForge snapshot consumer | 18 |
 | `apps/web` | Operations console | 7 |
 | `evals` | Synthetic evaluation runner | 8 |
 | `docs/screenshots` | Console captures for the public README | 10 |
@@ -125,6 +132,7 @@ Versioned under `/api/v1` (plus `/metrics`). The HTTP surface is:
 | GET | `/api/v1/equipment/{code}/maintenance-history` | Maintenance records |
 | GET | `/api/v1/equipment/{code}/work-orders` | Work orders for the asset |
 | POST | `/api/v1/investigations` | Run the LangGraph investigation |
+| POST | `/api/v1/analytics` | Run read-only LakeForge snapshot analytics (not persisted) |
 | GET | `/api/v1/investigations` | Investigations (PostgreSQL outside tests) |
 | GET | `/api/v1/investigations/{id}` | Last stored investigation result |
 | GET | `/api/v1/approvals` | Pending write approvals |
@@ -152,8 +160,11 @@ Capabilities are MCP tools, not ad-hoc SQL from the graph. The API process hosts
 | `get_maintenance_history` | `forgeflow-maintenance` | Maintenance records |
 | `search_documentation` | `forgeflow-documentation` | Ranked manual chunks |
 | `create_work_order` | `forgeflow-maintenance` | Protected write; requires `ApprovalGate` grant |
+| `list_data_products` | `forgeflow-data-products` | Vendored LakeForge catalog plus snapshot availability |
+| `describe_data_product` | `forgeflow-data-products` | Descriptor, schema, classification, limitations |
+| `query_data_product` | `forgeflow-data-products` | Validated pinned snapshot rows and provenance |
 
-Each call is schema-validated, timed, logged, and passed through an authorization hook. Read tools require `tools:read`. `create_work_order` requires `tools:write` and a human grant of the investigation's `idempotency_key`.
+Each call is schema-validated, timed, logged, and passed through an authorization hook. Read tools require `tools:read`. `create_work_order` requires `tools:write` and a human grant of the investigation's `idempotency_key`. Analytics uses a read-only authorizer that denies `create_work_order` regardless of role.
 
 ## Investigation graph
 
@@ -165,14 +176,20 @@ Fictional manuals live in `sample_data/manuals/`. Chunking is heading/paragraph 
 
 Retrieved text is evidence, not instructions.
 
+## Operational analytics graph
+
+LangGraph nodes: `resolve_intent` → `list_products` → `describe_product` → `query_product` → `compute_facts` → `write_report`. Intent is an explicit enum (`fleet_activity`, `site_activity`, `maintenance_alarms`). Counts and rankings are deterministic. The LLM is not used. The workflow never proposes a work order and does not require a ForgeFlow equipment code.
+
 ## Persistence
 
 PostgreSQL is the system of record for operational data, graph checkpoints, investigation results, approval rows, audit events, users, and embeddings. pgvector is enabled in the first migration. Milestone 1 adds `equipment`, `sensor_readings`, `alarms`, `maintenance_records`, and `work_orders`. Milestone 4/5 add `documents`, `document_chunks`, `approval_requests`, and work-order `idempotency_key`. Milestone 6 adds `users` and `audit_events`. Milestone follow-up adds `investigations` JSONB rows for the HTTP console.
 
 Synthetic catalogs live in `sample_data/`. Hourly telemetry is generated at seed time by `python -m forgeflow.domain.seed`.
 
+LakeForge analytics reports are request-scoped. They are not written to PostgreSQL. Refreshing the console page does not restore a previous analytics run. Investigation persistence is unchanged.
+
 ## Configuration
 
 Settings are loaded by `pydantic-settings`. `DATABASE_URL` may be `postgresql://` or `postgresql+asyncpg://`; the application normalizes to asyncpg for SQLAlchemy and to libpq for the LangGraph checkpointer. `LLM_PROVIDER` is `openai`, `ollama`, or `mock`. `FORGEFLOW_AS_OF` pins the investigation clock to the synthetic plant (default in `.env.example`). `CHECKPOINT_BACKEND` is `memory` or `postgres`. `FORGEFLOW_AUTH_SECRET` signs API bearer tokens. `FORGEFLOW_CORS_ORIGINS` is a CSV list of browser origins for local Vite and the nginx console.
 
-See [README](README.md) in this folder, [local-development.md](local-development.md), [security.md](security.md), [evaluation.md](evaluation.md), [observability.md](observability.md), [demo.md](demo.md), [screenshots/README.md](screenshots/README.md), and [adr/](adr/).
+See [README](README.md) in this folder, [local-development.md](local-development.md), [security.md](security.md), [evaluation.md](evaluation.md), [observability.md](observability.md), [lakeforge-integration.md](lakeforge-integration.md), [demo.md](demo.md), [screenshots/README.md](screenshots/README.md), and [adr/](adr/).

@@ -23,6 +23,8 @@ Open [http://localhost:3000](http://localhost:3000). The default Compose LLM is 
 
 Peer assets (for example PUMP-AX200) should not propose a cooling work order. That contrast is useful in a longer recording, not required for a short GIF.
 
+Optional LakeForge path (separate from CNC-042): sign in as engineer, open **Operational analytics**, run Fleet activity. `VEH-0001` should rank first on recorded `alarm_count`. This uses a pinned snapshot, not a live lakehouse query. It must not create a work order. See [lakeforge-integration.md](lakeforge-integration.md).
+
 ## Recording tools
 
 | Tool | Notes |

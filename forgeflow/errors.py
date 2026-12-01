@@ -93,3 +93,21 @@ class InsufficientEvidenceError(ForgeFlowError):
 
     def __init__(self, message: str = "Insufficient evidence for a confident conclusion") -> None:
         super().__init__(message, code="insufficient_evidence", status_code=200)
+
+
+class ProductRefusedError(ForgeFlowError):
+    """The requested LakeForge product is published as unsupported."""
+
+    def __init__(self, message: str = "Data product is not published") -> None:
+        super().__init__(message, code="product_refused", status_code=422)
+
+
+class SnapshotInvalidError(ForgeFlowError):
+    """A LakeForge snapshot file failed validation."""
+
+    def __init__(
+        self,
+        message: str = "Snapshot is invalid",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(message, code="snapshot_invalid", status_code=422, details=details)

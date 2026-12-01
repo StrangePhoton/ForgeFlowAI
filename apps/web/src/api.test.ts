@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiBase, fetchMe, login, readToken, writeToken } from "./api";
+import { ApiError, apiBase, fetchMe, login, readToken, runAnalytics, writeToken } from "./api";
 
 describe("api helpers", () => {
   afterEach(() => {
@@ -38,6 +38,32 @@ describe("api helpers", () => {
       code: "unauthenticated",
       message: "nope",
     } satisfies Partial<ApiError>);
+  });
+
+  it("posts a bounded analytics intent", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            request: "fleet_activity",
+            intent: "fleet_activity",
+            product: "fleet.vehicle_activity",
+            status: "completed",
+            summary: "ok",
+            findings: [],
+            rankings: [],
+            distributions: [],
+            provenance: {},
+            limitations: [],
+            tools_invoked: ["query_data_product"],
+          }),
+      }),
+    );
+    const result = await runAnalytics("fleet_activity");
+    expect(result.intent).toBe("fleet_activity");
+    expect(result.status).toBe("completed");
   });
 
   it("clears a stored token when a later request is 401", async () => {

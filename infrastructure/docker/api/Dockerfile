@@ -1,4 +1,4 @@
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-trixie
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -18,6 +18,8 @@ COPY forgeflow /app/forgeflow
 COPY apps /app/apps
 COPY evals /app/evals
 COPY sample_data /app/sample_data
+COPY contracts /app/contracts
+COPY tests/fixtures/lakeforge /app/tests/fixtures/lakeforge
 
 RUN pip install --no-cache-dir . \
     && chown -R forgeflow:forgeflow /app

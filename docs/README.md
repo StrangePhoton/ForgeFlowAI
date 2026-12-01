@@ -9,6 +9,7 @@
 | [observability.md](observability.md) | OpenTelemetry, Prometheus, Grafana |
 | [demo.md](demo.md) | CNC-042 walkthrough and recording tips |
 | [screenshots/README.md](screenshots/README.md) | Which console images to capture and how |
+| [lakeforge-integration.md](lakeforge-integration.md) | Snapshot-based LakeForge consumer |
 | [adr/](adr/) | Architecture decision records |
 
 Report vulnerabilities in the root [SECURITY.md](../SECURITY.md), not as a public issue.

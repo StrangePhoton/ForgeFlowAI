@@ -59,6 +59,8 @@ packages = ["forgeflow", "apps", "evals"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "sample_data" = "sample_data"
+"contracts/lakeforge" = "contracts/lakeforge"
+"tests/fixtures/lakeforge" = "tests/fixtures/lakeforge"
 
 [tool.ruff]
 target-version = "py312"
@@ -91,6 +93,8 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 markers = [
     "integration: requires a reachable PostgreSQL instance",
+    "contract: consumes genuine LakeForge CLI export fixtures",
+    "lakeforge_live: requires a local LakeForge checkout and Spark",
 ]
 filterwarnings = [
     "error",

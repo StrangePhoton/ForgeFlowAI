@@ -35,6 +35,12 @@ services:
       FORGEFLOW_AUTH_SECRET: ${FORGEFLOW_AUTH_SECRET:-dev-only-change-me}
       FORGEFLOW_CORS_ORIGINS: ${FORGEFLOW_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000}
       FORGEFLOW_OTEL_ENABLED: ${FORGEFLOW_OTEL_ENABLED:-true}
+      LAKEFORGE_CONTRACT_DIR: /app/contracts/lakeforge
+      LAKEFORGE_SNAPSHOT_DIR: /app/tests/fixtures/lakeforge
+      LAKEFORGE_SNAPSHOT_RUN_ID: product-tiny
+    volumes:
+      - ./contracts/lakeforge:/app/contracts/lakeforge:ro
+      - ./tests/fixtures/lakeforge:/app/tests/fixtures/lakeforge:ro
     ports:
       - "8000:8000"
     depends_on:

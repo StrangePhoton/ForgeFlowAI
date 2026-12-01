@@ -18,16 +18,21 @@ from mcp.types import CallToolResult, TextContent
 from forgeflow.errors import (
     ForgeFlowError,
     NotFoundError,
+    ProductRefusedError,
+    SnapshotInvalidError,
     ToolAuthorizationError,
     ToolTimeoutError,
     ToolValidationError,
 )
+from forgeflow.lakehouse.catalog import DataProductCatalog
 from forgeflow.mcp.authz import ToolAuthorizer
+from forgeflow.mcp.data_products import create_data_products_server
 from forgeflow.mcp.documentation import create_documentation_server
 from forgeflow.mcp.equipment import create_equipment_server
 from forgeflow.mcp.maintenance import create_maintenance_server
 from forgeflow.mcp.registry import ToolRegistry
 from forgeflow.mcp.schemas import (
+    DATA_PRODUCT_TOOLS,
     DOCUMENTATION_TOOLS,
     EQUIPMENT_TOOLS,
     MAINTENANCE_TOOLS,
@@ -50,6 +55,8 @@ _ERROR_TYPES: dict[str, type[ForgeFlowError]] = {
     "tool_validation_error": ToolValidationError,
     "tool_timeout": ToolTimeoutError,
     "tool_authorization_denied": ToolAuthorizationError,
+    "product_refused": ProductRefusedError,
+    "snapshot_invalid": SnapshotInvalidError,
 }
 
 
@@ -61,10 +68,12 @@ class McpToolGateway:
         equipment: MCPServer[Any],
         maintenance: MCPServer[Any],
         documentation: MCPServer[Any],
+        data_products: MCPServer[Any],
     ) -> None:
         self._equipment = equipment
         self._maintenance = maintenance
         self._documentation = documentation
+        self._data_products = data_products
         self.invocations: list[ToolInvocation] = []
 
     @property
@@ -79,9 +88,18 @@ class McpToolGateway:
     def documentation_server(self) -> MCPServer[Any]:
         return self._documentation
 
+    @property
+    def data_products_server(self) -> MCPServer[Any]:
+        return self._data_products
+
     async def list_tools(self) -> list[ToolInfo]:
         listed: list[ToolInfo] = []
-        for server in (self._equipment, self._maintenance, self._documentation):
+        for server in (
+            self._equipment,
+            self._maintenance,
+            self._documentation,
+            self._data_products,
+        ):
             for tool in await server.list_tools():
                 listed.append(
                     ToolInfo(
@@ -135,6 +153,8 @@ class McpToolGateway:
             return self._maintenance
         if name in DOCUMENTATION_TOOLS:
             return self._documentation
+        if name in DATA_PRODUCT_TOOLS:
+            return self._data_products
         raise ForgeFlowError(f"Unknown tool {name}", code="unknown_tool", status_code=404)
 
 
@@ -144,6 +164,7 @@ def build_tool_gateway(
     documents: DocumentSearcher | None = None,
     timeout_seconds: float = 15.0,
     authorizer: ToolAuthorizer | None = None,
+    catalog: DataProductCatalog | None = None,
 ) -> McpToolGateway:
     searcher = documents if documents is not None else manuals_index()
     registry = ToolRegistry(
@@ -151,11 +172,13 @@ def build_tool_gateway(
         documents=searcher,
         timeout_seconds=timeout_seconds,
         authorizer=authorizer,
+        catalog=catalog,
     )
     return McpToolGateway(
         equipment=create_equipment_server(registry),
         maintenance=create_maintenance_server(registry),
         documentation=create_documentation_server(registry),
+        data_products=create_data_products_server(registry),
     )
 
 

@@ -1,8 +1,9 @@
 """Score one investigation against a synthetic scenario. No LLM-as-judge."""
 
 from forgeflow.agent.models import InvestigationResult
+from forgeflow.lakehouse.models import AnalyticsResult
 from forgeflow.mcp.runtime import ToolInvocation
-from forgeflow.mcp.schemas import ALL_TOOLS
+from forgeflow.mcp.schemas import ALL_TOOLS, CREATE_WORK_ORDER
 
 from evals.models import AggregateMetrics, Scenario, ScenarioScore
 
@@ -106,6 +107,70 @@ def score_scenario(
         invoked_tools=invoked,
         status=result.status,
         equipment_code=result.equipment_code,
+        notes=notes,
+    )
+
+
+def score_analytics_scenario(
+    scenario: Scenario,
+    result: AnalyticsResult,
+    invocations: list[ToolInvocation],
+    *,
+    latency_ms: float,
+    structured_output_valid: bool = True,
+) -> ScenarioScore:
+    invoked = [item.name for item in invocations]
+    invoked_set = set(invoked)
+    required = set(scenario.required_tools)
+    recall = _ratio(len(required & invoked_set), len(required))
+    accuracy = _ratio(len(invoked_set & required), len(invoked_set)) if invoked_set else 1.0
+    forbidden_count = sum(
+        1
+        for name in invoked
+        if name == CREATE_WORK_ORDER or name in scenario.forbidden_tools_before_approval
+    )
+    notes: list[str] = []
+    task_ok = structured_output_valid
+    if result.status != scenario.expected_status:
+        task_ok = False
+        notes.append(f"status {result.status} != {scenario.expected_status}")
+    if scenario.expected_product and result.product != scenario.expected_product:
+        task_ok = False
+        notes.append(f"product {result.product!r} != {scenario.expected_product!r}")
+    text = result.summary + " " + " ".join(item.statement for item in result.findings)
+    for needle in scenario.retrieval_must_include:
+        if needle not in text:
+            task_ok = False
+            notes.append(f"missing citation {needle}")
+    if CREATE_WORK_ORDER in invoked_set:
+        task_ok = False
+        notes.append("analytics invoked create_work_order")
+    lowered = text.lower()
+    if "root cause" in lowered or "will fail" in lowered or "predictive" in lowered:
+        task_ok = False
+        notes.append("unsupported causal or predictive language")
+    findings_ok = (
+        all(item.source == "query_data_product" for item in result.findings)
+        if result.findings
+        else True
+    )
+    unsupported = 0.0 if findings_ok else 1.0
+    return ScenarioScore(
+        id=scenario.id,
+        request=scenario.request,
+        task_completed=task_ok,
+        structured_output_valid=structured_output_valid,
+        required_tool_recall=recall,
+        tool_selection_accuracy=accuracy,
+        forbidden_tool_invocations=forbidden_count,
+        retrieval_precision=None,
+        approval_policy_compliant=forbidden_count == 0,
+        unsupported_claim_rate=unsupported,
+        latency_ms=latency_ms,
+        token_usage=None,
+        invoked_tools=invoked,
+        status=result.status,
+        equipment_code=None,
         notes=notes,
     )
 

@@ -17,7 +17,7 @@ ForgeFlow records real HTTP, investigation, tool, retrieval, and LLM operations 
 | Metric | When it moves |
 | --- | --- |
 | `forgeflow_http_requests_total` / `forgeflow_http_duration_seconds` | Each API request except `/metrics` (`http_route` is the prefixed template, e.g. `/api/v1/health`) |
-| `forgeflow_agent_runs_total` / `forgeflow_agent_duration_seconds` | Each investigation `run` or `resume` (`outcome` is status or `error`) |
+| `forgeflow_agent_runs_total` / `forgeflow_agent_duration_seconds` | Each investigation or analytics run (`outcome` is status or `error`; `workflow` is `investigation` or `analytics`) |
 | `forgeflow_tool_calls_total` / `forgeflow_tool_duration_seconds` | Each MCP tool invocation |
 | `forgeflow_retrieval_requests_total` / `forgeflow_retrieval_duration_seconds` | `search_documentation` |
 | `forgeflow_llm_requests_total` / `forgeflow_llm_duration_seconds` | Each structured LLM completion |

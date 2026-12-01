@@ -75,6 +75,63 @@ export interface InvestigationResult {
   work_order: WorkOrder | null;
 }
 
+export type AnalyticsIntent = "fleet_activity" | "site_activity" | "maintenance_alarms";
+
+export type AnalyticsStatus = "completed" | "unsupported" | "unavailable" | "invalid";
+
+export interface AnalyticsFinding {
+  kind: "FACT";
+  statement: string;
+  source: string;
+  product: string;
+  run_id: string;
+  snapshot_sha256: string;
+  source_fields: string[];
+  entity_id: string | null;
+}
+
+export interface AnalyticsProvenance {
+  product: string | null;
+  run_id: string | null;
+  snapshot_sha256: string | null;
+  descriptor_version: number | null;
+  published_version: number | null;
+  publication_status: string | null;
+  classification: string | null;
+  freshness: string | null;
+  contract_commit: string | null;
+  source_fields: string[];
+}
+
+export interface RankedRow {
+  entity_id: string;
+  label: string;
+  alarm_count: number | null;
+  event_count: number | null;
+  work_order_count: number | null;
+  vehicle_count: number | null;
+  timed_event_count: number | null;
+}
+
+export interface NamedCount {
+  name: string;
+  count: number;
+}
+
+export interface AnalyticsResult {
+  request: string;
+  intent: AnalyticsIntent;
+  product: string | null;
+  status: AnalyticsStatus;
+  summary: string;
+  findings: AnalyticsFinding[];
+  rankings: RankedRow[];
+  distributions: NamedCount[];
+  provenance: AnalyticsProvenance;
+  limitations: string[];
+  tools_invoked: string[];
+}
+
 export interface AuditEvent {
   id: string;
   occurred_at: string;

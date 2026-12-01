@@ -82,10 +82,11 @@ def record_http_request(method: str, route: str, status: str, duration_s: float)
     _http_duration.record(duration_s, labels)
 
 
-def record_agent_run(outcome: str, duration_s: float) -> None:
+def record_agent_run(outcome: str, duration_s: float, *, workflow: str = "investigation") -> None:
     if _agent_runs is None or _agent_duration is None:
         return
-    labels = {"outcome": outcome}
+    kind = workflow if workflow in {"investigation", "analytics"} else "investigation"
+    labels = {"outcome": outcome, "workflow": kind}
     _agent_runs.add(1, labels)
     _agent_duration.record(duration_s, labels)
 

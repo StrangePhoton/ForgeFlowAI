@@ -1,0 +1,33 @@
+{
+  "product": "operations.site_activity",
+  "run_id": "product-tiny",
+  "columns": [
+    "site_id",
+    "site_name",
+    "vehicle_count",
+    "event_count",
+    "alarm_count",
+    "work_order_count",
+    "_landing_run_id"
+  ],
+  "rows": [
+    {
+      "site_id": "SITE-ALPHA",
+      "site_name": "Site Alpha",
+      "vehicle_count": 2,
+      "event_count": 41,
+      "alarm_count": 3,
+      "work_order_count": 1,
+      "_landing_run_id": "product-tiny"
+    },
+    {
+      "site_id": "SITE-BRAVO",
+      "site_name": "Site Bravo",
+      "vehicle_count": 2,
+      "event_count": 43,
+      "alarm_count": 2,
+      "work_order_count": 0,
+      "_landing_run_id": "product-tiny"
+    }
+  ]
+}

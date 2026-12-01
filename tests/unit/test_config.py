@@ -39,6 +39,16 @@ def test_api_prefix_normalized() -> None:
     assert settings.api_prefix == "/api/v1"
 
 
+def test_empty_lakeforge_run_id_is_none() -> None:
+    settings = Settings.model_validate(
+        {
+            "database_url": "postgresql+asyncpg://forgeflow:x@localhost:5432/forgeflow",
+            "lakeforge_snapshot_run_id": "",
+        }
+    )
+    assert settings.lakeforge_snapshot_run_id is None
+
+
 def test_cors_origin_list_splits_csv() -> None:
     settings = Settings.model_validate(
         {

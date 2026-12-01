@@ -23,6 +23,8 @@ The API reads:
 - `FORGEFLOW_AUTH_SECRET` — HMAC secret for API bearer tokens
 - `FORGEFLOW_CORS_ORIGINS` — CSV of browser origins for local Vite and the nginx console
 - `FORGEFLOW_OTEL_ENABLED` — OpenTelemetry metrics (default true)
+- `LAKEFORGE_CONTRACT_DIR`, `LAKEFORGE_SNAPSHOT_DIR`, `LAKEFORGE_SNAPSHOT_RUN_ID` — pinned LakeForge snapshot consumer (not a live query)
+- `LAKEFORGE_MAX_ROWS`, `LAKEFORGE_MAX_BYTES` — snapshot payload limits
 
 Default Compose credentials (`forgeflow` / `forgeflow`) and demo logins (`engineer` / `engineer-dev`, `manager` / `manager-dev`) are local-only.
 

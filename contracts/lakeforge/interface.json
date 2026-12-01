@@ -1,0 +1,18 @@
+{
+  "command": "lakeforge query --product <name> --products-run <dir>",
+  "products": [
+    "fleet.vehicle_activity",
+    "operations.site_activity",
+    "maintenance.alarm_events"
+  ],
+  "refused": [
+    {
+      "name": "fleet.vehicle_utilization_daily",
+      "reason": "no daily grain"
+    },
+    {
+      "name": "maintenance.failure_events",
+      "reason": "no failure-event product"
+    }
+  ]
+}

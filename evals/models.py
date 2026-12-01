@@ -11,7 +11,10 @@ InvestigationStatus = Literal["completed", "awaiting_approval", "rejected"]
 class Scenario(BaseModel):
     id: str
     request: str
+    workflow: Literal["investigation", "analytics"] = "investigation"
+    intent: str | None = None
     expected_equipment: str | None = None
+    expected_product: str | None = None
     expect_unresolved_equipment: bool = False
     required_tools: list[str] = Field(default_factory=list)
     forbidden_tools_before_approval: list[str] = Field(default_factory=list)

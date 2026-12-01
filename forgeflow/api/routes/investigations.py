@@ -25,6 +25,7 @@ from forgeflow.api.deps import (
 )
 from forgeflow.config import get_settings
 from forgeflow.errors import NotFoundError, ToolAuthorizationError
+from forgeflow.lakehouse.catalog import DataProductCatalog
 from forgeflow.mcp.runtime import build_tool_gateway
 from forgeflow.observability.logging import get_request_id
 from forgeflow.retrieval.search.hits import DocumentSearcher
@@ -185,11 +186,13 @@ def _runner(
     settings = get_settings()
     gate = cast(ApprovalGate, request.app.state.approval_gate)
     searcher = cast(DocumentSearcher, request.app.state.document_searcher)
+    catalog = cast(DataProductCatalog | None, getattr(request.app.state, "data_products", None))
     gateway = build_tool_gateway(
         service,
         documents=searcher,
         timeout_seconds=settings.mcp_tool_timeout_seconds,
         authorizer=CompositeAuthorizer(RoleToolAuthorizer(principal), gate),
+        catalog=catalog,
     )
     as_of = settings.investigation_as_of or datetime.now(UTC)
     return InvestigationRunner(

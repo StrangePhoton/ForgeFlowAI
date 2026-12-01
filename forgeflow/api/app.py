@@ -12,6 +12,7 @@ from forgeflow.agent.policies import ApprovalGate
 from forgeflow.agent.providers.factory import create_llm_provider
 from forgeflow.api.errors import register_exception_handlers
 from forgeflow.api.middleware import MetricsMiddleware, RequestIdMiddleware
+from forgeflow.api.routes.analytics import router as analytics_router
 from forgeflow.api.routes.audit import router as audit_router
 from forgeflow.api.routes.auth import router as auth_router
 from forgeflow.api.routes.equipment import router as equipment_router
@@ -20,6 +21,7 @@ from forgeflow.api.routes.investigations import router as investigations_router
 from forgeflow.api.routes.metrics import router as metrics_router
 from forgeflow.config import get_settings
 from forgeflow.db.session import Database
+from forgeflow.lakehouse.catalog import DataProductCatalog
 from forgeflow.observability.logging import configure_logging, get_logger
 from forgeflow.observability.otel import configure_telemetry
 from forgeflow.retrieval.corpus import manuals_index
@@ -43,6 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.database = database
     app.state.llm_provider = create_llm_provider(settings)
     app.state.approval_gate = ApprovalGate()
+    app.state.data_products = DataProductCatalog.from_settings(settings)
     if settings.persist_workflow:
         app.state.document_searcher = SessionFactorySearcher(database.session_factory)
         app.state.investigation_store = PostgresInvestigationStore(database.session_factory)
@@ -97,5 +100,6 @@ def create_app() -> FastAPI:
     application.include_router(auth_router, prefix=settings.api_prefix)
     application.include_router(equipment_router, prefix=settings.api_prefix)
     application.include_router(investigations_router, prefix=settings.api_prefix)
+    application.include_router(analytics_router, prefix=settings.api_prefix)
     application.include_router(audit_router, prefix=settings.api_prefix)
     return application

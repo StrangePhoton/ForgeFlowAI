@@ -7,19 +7,30 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from forgeflow.errors import ForgeFlowError, ToolTimeoutError, ToolValidationError
+from forgeflow.errors import (
+    ForgeFlowError,
+    SnapshotInvalidError,
+    ToolTimeoutError,
+    ToolValidationError,
+)
+from forgeflow.lakehouse.catalog import DataProductCatalog
 from forgeflow.mcp.authz import AllowAllAuthorizer, ToolAuthorizer
 from forgeflow.mcp.schemas import (
     CREATE_WORK_ORDER,
+    DESCRIBE_DATA_PRODUCT,
     GET_ALARM_HISTORY,
     GET_EQUIPMENT,
     GET_MAINTENANCE_HISTORY,
     GET_SENSOR_HISTORY,
+    LIST_DATA_PRODUCTS,
+    QUERY_DATA_PRODUCT,
     SEARCH_DOCUMENTATION,
     AlarmHistoryResult,
     CreateWorkOrderInput,
+    DataProductNameInput,
     DocumentationHit,
     DocumentationSearchResult,
+    EmptyInput,
     EquipmentIdInput,
     HistoryWindowInput,
     MaintenanceHistoryResult,
@@ -46,6 +57,7 @@ class ToolRegistry:
         documents: DocumentSearcher | None = None,
         timeout_seconds: float = 15.0,
         authorizer: ToolAuthorizer | None = None,
+        catalog: DataProductCatalog | None = None,
     ) -> None:
         self._timeout_seconds = timeout_seconds
         self._authorizer = authorizer or AllowAllAuthorizer()
@@ -56,6 +68,9 @@ class ToolRegistry:
             GET_MAINTENANCE_HISTORY: EquipmentIdInput,
             SEARCH_DOCUMENTATION: SearchDocumentationInput,
             CREATE_WORK_ORDER: CreateWorkOrderInput,
+            LIST_DATA_PRODUCTS: EmptyInput,
+            DESCRIBE_DATA_PRODUCT: DataProductNameInput,
+            QUERY_DATA_PRODUCT: DataProductNameInput,
         }
         self._handlers: dict[str, Handler] = {
             GET_EQUIPMENT: self._get_equipment,
@@ -64,9 +79,13 @@ class ToolRegistry:
             GET_MAINTENANCE_HISTORY: self._get_maintenance_history,
             SEARCH_DOCUMENTATION: self._search_documentation,
             CREATE_WORK_ORDER: self._create_work_order,
+            LIST_DATA_PRODUCTS: self._list_data_products,
+            DESCRIBE_DATA_PRODUCT: self._describe_data_product,
+            QUERY_DATA_PRODUCT: self._query_data_product,
         }
         self._reader = reader
         self._documents = documents
+        self._catalog = catalog
 
     @property
     def timeout_seconds(self) -> float:
@@ -161,3 +180,20 @@ class ToolRegistry:
             source_investigation_id=args.source_investigation_id,
         )
         return created.model_dump(mode="json")
+
+    async def _list_data_products(self, payload: BaseModel) -> dict[str, Any]:
+        del payload
+        return self._require_catalog().list_products().model_dump(mode="json")
+
+    async def _describe_data_product(self, payload: BaseModel) -> dict[str, Any]:
+        args = DataProductNameInput.model_validate(payload.model_dump())
+        return self._require_catalog().describe_product(args.product).model_dump(mode="json")
+
+    async def _query_data_product(self, payload: BaseModel) -> dict[str, Any]:
+        args = DataProductNameInput.model_validate(payload.model_dump())
+        return self._require_catalog().query_product(args.product).model_dump(mode="json")
+
+    def _require_catalog(self) -> DataProductCatalog:
+        if self._catalog is None:
+            raise SnapshotInvalidError("LakeForge snapshot catalog is not configured")
+        return self._catalog

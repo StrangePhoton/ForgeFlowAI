@@ -1,0 +1,82 @@
+{
+  "lakeforge_commit": "19d09fba455f7636ab6133fb8507f269af2e6384",
+  "profile": "tiny",
+  "seed": 42,
+  "anomalies": true,
+  "run_id": "product-tiny",
+  "products": [
+    "fleet.vehicle_activity",
+    "operations.site_activity",
+    "maintenance.alarm_events"
+  ],
+  "row_counts": {
+    "fleet.vehicle_activity": 4,
+    "operations.site_activity": 2,
+    "maintenance.alarm_events": 5
+  },
+  "product_publication_counts": {
+    "fleet.vehicle_activity": 4,
+    "operations.site_activity": 2,
+    "maintenance.alarm_events": 5
+  },
+  "snapshot_sha256": {
+    "fleet.vehicle_activity": "1e55eb5b72129edd84246c0b85d858391452cb0a5f92b5fb18984fc3fa9199fa",
+    "operations.site_activity": "7402e0c0782e63172ccb68074996a75c323da210a5bf85d853ca056cd1abe628",
+    "maintenance.alarm_events": "bf48bad8d319b1a753262897120c5a4caf4ee20ec5c9cbd3bacca4273859e4e2"
+  },
+  "manifest_sha256": "52bf2afa034a9505478a798a5430b3fd090d38c5db2469faa0a9427b1fb87d2f",
+  "isolated_root": "C:\\Users\\Foton\\AppData\\Local\\Temp\\lakeforge-m18-snapshots-20261201",
+  "postgres_used": false,
+  "lakeforge_data_dir_touched": false,
+  "medallion_api": [
+    "generate_dataset(seed=42, profile='tiny', anomalies=True)",
+    "write_landing_run(run_id='product-tiny')",
+    "run_bronze",
+    "run_silver",
+    "run_quality",
+    "run_product"
+  ],
+  "query_cli": [
+    [
+      "C:\\Users\\Foton\\Desktop\\lakeforge\\.venv\\Scripts\\lakeforge.exe",
+      "query",
+      "--product",
+      "fleet.vehicle_activity",
+      "--products-run",
+      "C:\\Users\\Foton\\AppData\\Local\\Temp\\lakeforge-m18-snapshots-20261201\\products\\run_id=product-tiny",
+      "--products-dir",
+      "C:\\Users\\Foton\\AppData\\Local\\Temp\\lakeforge-m18-snapshots-20261201\\products",
+      "--queries-dir",
+      "C:\\Users\\Foton\\AppData\\Local\\Temp\\lakeforge-m18-snapshots-20261201\\queries"
+    ],
+    [
+      "C:\\Users\\Foton\\Desktop\\lakeforge\\.venv\\Scripts\\lakeforge.exe",
+      "query",
+      "--product",
+      "operations.site_activity",
+      "--products-run",
+      "C:\\Users\\Foton\\AppData\\Local\\Temp\\lakeforge-m18-snapshots-20261201\\products\\run_id=product-tiny",
+      "--products-dir",
+      "C:\\Users\\Foton\\AppData\\Local\\Temp\\lakeforge-m18-snapshots-20261201\\products",
+      "--queries-dir",
+      "C:\\Users\\Foton\\AppData\\Local\\Temp\\lakeforge-m18-snapshots-20261201\\queries"
+    ],
+    [
+      "C:\\Users\\Foton\\Desktop\\lakeforge\\.venv\\Scripts\\lakeforge.exe",
+      "query",
+      "--product",
+      "maintenance.alarm_events",
+      "--products-run",
+      "C:\\Users\\Foton\\AppData\\Local\\Temp\\lakeforge-m18-snapshots-20261201\\products\\run_id=product-tiny",
+      "--products-dir",
+      "C:\\Users\\Foton\\AppData\\Local\\Temp\\lakeforge-m18-snapshots-20261201\\products",
+      "--queries-dir",
+      "C:\\Users\\Foton\\AppData\\Local\\Temp\\lakeforge-m18-snapshots-20261201\\queries"
+    ]
+  ],
+  "query_cli_exit_codes": [
+    0,
+    0,
+    0
+  ]
+}

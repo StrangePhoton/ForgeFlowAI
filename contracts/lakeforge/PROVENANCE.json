@@ -1,0 +1,17 @@
+{
+  "source_repository": "lakeforge",
+  "source_commit": "19d09fba455f7636ab6133fb8507f269af2e6384",
+  "copied_at": "2026-12-01",
+  "files": [
+    "forgeflow/interface.json",
+    "products/fleet.vehicle_activity.json",
+    "products/operations.site_activity.json",
+    "products/maintenance.alarm_events.json"
+  ],
+  "expected_descriptor_version": 1,
+  "notes": [
+    "Vendored from the local LakeForge checkout at the recorded commit.",
+    "Query JSON does not include descriptor version, freshness, or classification; those fields come from these descriptors.",
+    "Published product version and publication status come from a product-run manifest.json when present, otherwise unverified."
+  ]
+}

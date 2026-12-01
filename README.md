@@ -43,19 +43,20 @@ Industrial investigations mix noisy operational data, technical manuals, and wri
 - FastAPI application with versioned health, readiness, auth, equipment history, investigation, approval, and audit endpoints
 - PostgreSQL 16 with pgvector: industrial tables, ingested manuals, graph checkpoints, investigations, approvals, audit events, and demo users
 - Deterministic synthetic seed for five fictional machines, including CNC-042, plus fictional manuals
-- MCP tools `get_equipment`, `get_sensor_history`, `get_alarm_history`, `get_maintenance_history`, `search_documentation`, and `create_work_order`
+- MCP tools `get_equipment`, `get_sensor_history`, `get_alarm_history`, `get_maintenance_history`, `search_documentation`, `create_work_order`, plus read-only LakeForge tools `list_data_products`, `describe_data_product`, and `query_data_product`
 - LangGraph investigation: request → plan → retrieve operational data and manuals → evidence → report → propose write → interrupt → execute
+- Separate read-only operational analytics workflow over pinned LakeForge snapshots (not a live query)
 - Hashed embeddings (no paid embedding API) stored with pgvector; Compose investigations search those rows, tests use the same hashed corpus in-process
 - Deterministic approval policy plus RBAC: `create_work_order` needs `tools:write` and a human grant of that investigation's idempotency key
 - Bearer-token login with viewer / engineer / maintenance_manager / admin roles; retrieved text cannot skip those checks
 - LLM provider abstraction for OpenAI, Ollama, and an in-process mock (tests and the Compose default never call a paid API)
-- React operations console: login, dashboard, investigation, evidence, tool calls, approval queue, audit log
+- React operations console: login, dashboard, investigation, evidence, tool calls, approval queue, operational analytics, audit log
 - Synthetic evaluation harness (`python -m evals`) with JSON and Markdown reports from actual runs
 - OpenTelemetry metrics for HTTP, agent runs, tools, retrieval, LLM calls, and approvals; Prometheus scrape at `/metrics`
 - Docker Compose Prometheus (9090) and Grafana (3001) with a ForgeFlow operations dashboard
 - pytest, ruff, mypy, Vitest, and a GitHub Actions workflow
 
-See [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/evaluation.md](docs/evaluation.md), [docs/observability.md](docs/observability.md), and [docs/local-development.md](docs/local-development.md).
+See [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/evaluation.md](docs/evaluation.md), [docs/observability.md](docs/observability.md), [docs/local-development.md](docs/local-development.md), and [docs/lakeforge-integration.md](docs/lakeforge-integration.md).
 
 ## Architecture
 
@@ -71,6 +72,8 @@ flowchart LR
     RAG --> DB
     Graph --> HITL[Approval queue]
     HITL --> User
+    API --> Analytics[Read-only analytics graph]
+    Analytics --> Snap[Pinned LakeForge JSON snapshots]
 ```
 
 The LLM is not a security boundary. Authorization, schema validation, and write-action gating live in application code.
@@ -131,6 +134,10 @@ curl -X POST http://localhost:8000/api/v1/approvals/<investigation_id>/approve \
 Set `LLM_PROVIDER=ollama` or `openai` in `.env` if you want a real model. Tests always use the mock provider. Compose sets `CHECKPOINT_BACKEND=postgres`; the default test suite uses in-memory checkpoints.
 
 Default local credentials in `.env.example` are for development only. See [SECURITY.md](SECURITY.md).
+
+## LakeForge snapshots
+
+Operational analytics reads committed `lakeforge query` JSON for `fleet.vehicle_activity`, `operations.site_activity`, and `maintenance.alarm_events`. Configure `LAKEFORGE_SNAPSHOT_DIR` and `LAKEFORGE_SNAPSHOT_RUN_ID`. This is snapshot integration, not streaming. Details: [docs/lakeforge-integration.md](docs/lakeforge-integration.md).
 
 ## Demo scenario
 

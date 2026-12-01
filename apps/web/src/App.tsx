@@ -1,6 +1,7 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
 import { Layout } from "./components/Layout";
+import { AnalyticsPage } from "./pages/Analytics";
 import { ApprovalsPage } from "./pages/Approvals";
 import { AuditPage } from "./pages/Audit";
 import { DashboardPage } from "./pages/Dashboard";
@@ -37,6 +38,7 @@ export function App() {
           <Route path="/" element={<DashboardPage />} />
           <Route element={<RequirePermission permission="investigations:create" />}>
             <Route path="/investigations/new" element={<NewInvestigationPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
           </Route>
           <Route path="/investigations/:id" element={<InvestigationDetailPage />} />
           <Route path="/approvals" element={<ApprovalsPage />} />

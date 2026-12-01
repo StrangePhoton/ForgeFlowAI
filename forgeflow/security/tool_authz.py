@@ -14,6 +14,9 @@ READ_TOOLS = frozenset(
         "get_alarm_history",
         "get_maintenance_history",
         "search_documentation",
+        "list_data_products",
+        "describe_data_product",
+        "query_data_product",
     }
 )
 WRITE_TOOLS = frozenset({CREATE_WORK_ORDER})
@@ -40,6 +43,15 @@ class RoleToolAuthorizer:
                 )
             return
         raise ToolAuthorizationError(f"Unknown tool {tool_name} is not authorized")
+
+
+class ReadOnlyToolAuthorizer:
+    """Deny protected writes regardless of role. Used by operational analytics."""
+
+    def authorize(self, tool_name: str, arguments: dict[str, Any]) -> None:
+        del arguments
+        if tool_name in WRITE_TOOLS:
+            raise ToolAuthorizationError("Analytics workflow cannot invoke protected writes")
 
 
 class CompositeAuthorizer:

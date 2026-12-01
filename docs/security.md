@@ -26,7 +26,7 @@ Change `FORGEFLOW_AUTH_SECRET` outside local use. This is not a production ident
 | Role | Can |
 | --- | --- |
 | viewer | Read equipment, investigations, approvals, and audit |
-| engineer | Viewer plus start investigations |
+| engineer | Viewer plus start investigations and operational analytics |
 | maintenance_manager | Engineer plus approve/reject writes and invoke `create_work_order` after approval |
 | admin | All of the above |
 
@@ -41,9 +41,13 @@ HTTP checks permissions before a handler runs. MCP tools check again.
 
 An engineer cannot create a work order even if the gate was granted. A manager cannot create one without the grant. Prompt text cannot change either check.
 
+Operational analytics uses `ReadOnlyToolAuthorizer` plus role checks. It can invoke `list_data_products`, `describe_data_product`, and `query_data_product`. It cannot invoke `create_work_order`, even for a manager. Snapshot paths come from operator settings, never from the request text or the model.
+
+The snapshot directory is a trusted configuration boundary. File contents are untrusted. Path jail checks reject traversal, UNC paths, drive escapes, and symlink targets outside the root. That is not a guarantee against a hostile OS administrator or concurrent filesystem mutation.
+
 ## Untrusted data
 
-User requests, tool payloads, and retrieved manuals are wrapped in `<untrusted_data>` when sent to the model. Evidence evaluation treats manual text as FACT citations, not instructions. Security tests include injection strings that try to skip approval; writes still require a manager approve.
+User requests, tool payloads, retrieved manuals, and LakeForge snapshot rows are wrapped in `<untrusted_data>` when they would be sent to a model. Analytics facts are computed in code and do not use the LLM. Evidence evaluation treats manual text as FACT citations, not instructions. Security tests include injection strings that try to skip approval; writes still require a manager approve.
 
 ## Audit
 

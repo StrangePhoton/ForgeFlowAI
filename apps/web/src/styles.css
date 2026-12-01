@@ -290,3 +290,52 @@ details summary {
   gap: 0.6rem;
   margin-bottom: 0.8rem;
 }
+
+.intent-grid {
+  border: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.intent {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.7rem;
+  background: white;
+}
+
+.intent.selected {
+  border-color: var(--accent);
+}
+
+.intent small {
+  display: block;
+  margin-top: 0.2rem;
+}
+
+.badge.unavailable,
+.badge.invalid,
+.badge.unsupported {
+  background: #ffe4e6;
+  color: var(--bad);
+}
+
+.provenance {
+  display: grid;
+  grid-template-columns: 12rem 1fr;
+  gap: 0.35rem 0.8rem;
+}
+
+.provenance dt {
+  color: var(--muted);
+}
+
+.mono {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
