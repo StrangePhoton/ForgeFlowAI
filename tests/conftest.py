@@ -1,5 +1,6 @@
 """Shared pytest fixtures."""
 
+import logging
 from collections.abc import Generator
 
 import pytest
@@ -28,6 +29,46 @@ def test_environment(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, N
 def auth_headers(role: Role = "engineer") -> dict[str, str]:
     token = issue_token(principal_for_role(role), get_settings())
     return {"Authorization": f"Bearer {token}"}
+
+
+def _drop_closed_log_handlers() -> None:
+    """Detach root handlers whose stream pytest capture has already closed.
+
+    ``configure_logging`` binds whatever ``sys.stdout`` is current. A test that
+    requests ``capsys`` makes that object an in-memory capture stream, and
+    pytest closes it when the test ends. The next test then logs into the
+    closed stream. Only handlers with a closed stream are removed.
+    """
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        stream = getattr(handler, "stream", None)
+        if stream is not None and getattr(stream, "closed", False):
+            root.removeHandler(handler)
+
+
+@pytest.fixture(autouse=True)
+def release_closed_log_handlers() -> Generator[None, None, None]:
+    _drop_closed_log_handlers()
+    yield
+    _drop_closed_log_handlers()
+
+
+@pytest.fixture
+def engineer_headers(test_environment: None) -> dict[str, str]:
+    del test_environment
+    return auth_headers("engineer")
+
+
+@pytest.fixture
+def manager_headers(test_environment: None) -> dict[str, str]:
+    del test_environment
+    return auth_headers("maintenance_manager")
+
+
+@pytest.fixture
+def admin_headers(test_environment: None) -> dict[str, str]:
+    del test_environment
+    return auth_headers("admin")
 
 
 @pytest.fixture

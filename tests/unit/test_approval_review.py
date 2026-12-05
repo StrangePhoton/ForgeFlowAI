@@ -32,10 +32,6 @@ from pydantic import ValidationError
 from starlette.requests import Request
 from tests.conftest import auth_headers
 
-MANAGER = auth_headers("maintenance_manager")
-ENGINEER = auth_headers("engineer")
-ADMIN = auth_headers("admin")
-
 
 def _decision_audit(app: object, investigation_id: str) -> list[AuditEvent]:
     events = app.state.audit_log._events  # type: ignore[attr-defined]
@@ -75,7 +71,7 @@ def _pending(investigation_id: str) -> InvestigationResult:
 async def _start(client: AsyncClient) -> str:
     started = await client.post(
         "/api/v1/investigations",
-        headers=ENGINEER,
+        headers=auth_headers("engineer"),
         json={"request": "Investigate overheating on CNC-042"},
     )
     assert started.status_code == 200
@@ -88,11 +84,11 @@ async def _post(
     client: AsyncClient,
     investigation_id: str,
     action: str,
-    headers: dict[str, str] = MANAGER,
+    headers: dict[str, str] | None = None,
 ) -> tuple[int, str | None]:
     response = await client.post(
         f"/api/v1/approvals/{investigation_id}/{action}",
-        headers=headers,
+        headers=headers if headers is not None else auth_headers("maintenance_manager"),
         json={"decision": action},
     )
     status = response.json().get("status")
@@ -475,7 +471,7 @@ async def test_second_principal_does_not_inherit_the_decision() -> None:
             first = await _post(client, investigation_id, "approve")
             assert first == (200, "completed")
             await app.state.investigation_store.put(pending)
-            second = await _post(client, investigation_id, "reject", ADMIN)
+            second = await _post(client, investigation_id, "reject", auth_headers("admin"))
             assert second == (200, "completed")
             decided = [
                 event
@@ -556,7 +552,7 @@ async def test_audit_failure_after_persist_does_not_reassign_the_actor() -> None
             assert stored.status == "completed"
             assert stored.work_order is not None
             assert _decision_audit(app, investigation_id) == []
-            replay = await _post(client, investigation_id, "reject", ADMIN)
+            replay = await _post(client, investigation_id, "reject", auth_headers("admin"))
             assert replay == (404, None)
             assert _decision_audit(app, investigation_id) == []
 

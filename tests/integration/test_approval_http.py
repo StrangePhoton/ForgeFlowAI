@@ -13,10 +13,6 @@ from forgeflow.config import get_settings
 from httpx import ASGITransport, AsyncClient
 from tests.conftest import auth_headers
 
-MANAGER = auth_headers("maintenance_manager")
-ENGINEER = auth_headers("engineer")
-ADMIN = auth_headers("admin")
-
 
 @pytest.fixture
 def durable_settings(monkeypatch: pytest.MonkeyPatch, test_environment: None) -> None:
@@ -28,7 +24,7 @@ def durable_settings(monkeypatch: pytest.MonkeyPatch, test_environment: None) ->
 async def _start(client: AsyncClient) -> str:
     started = await client.post(
         "/api/v1/investigations",
-        headers=ENGINEER,
+        headers=auth_headers("engineer"),
         json={"request": "Investigate overheating on CNC-042"},
     )
     assert started.status_code == 200, started.text
@@ -40,7 +36,7 @@ async def _start(client: AsyncClient) -> str:
 async def _post(client: AsyncClient, investigation_id: str, action: str) -> tuple[int, str | None]:
     response = await client.post(
         f"/api/v1/approvals/{investigation_id}/{action}",
-        headers=MANAGER,
+        headers=auth_headers("maintenance_manager"),
         json={"decision": action},
     )
     status = response.json().get("status")
@@ -78,7 +74,7 @@ async def test_http_approve_and_reject_use_one_resume(
                 second = await _post(client, investigation_id, "reject")
                 release.set()
                 winner = await first
-                audit = await client.get("/api/v1/audit", headers=ADMIN)
+                audit = await client.get("/api/v1/audit", headers=auth_headers("admin"))
     finally:
         InvestigationRunner.resume = original  # type: ignore[method-assign]
 

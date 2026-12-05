@@ -15,9 +15,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select, text
 from tests.conftest import auth_headers
 
-MANAGER = auth_headers("maintenance_manager")
-ENGINEER = auth_headers("engineer")
-
 
 def _checked_out(database: Database) -> int:
     return int(database.engine.pool.checkedout())
@@ -33,7 +30,7 @@ def durable_settings(monkeypatch: pytest.MonkeyPatch, test_environment: None) ->
 async def _start(client: AsyncClient) -> str:
     started = await client.post(
         "/api/v1/investigations",
-        headers=ENGINEER,
+        headers=auth_headers("engineer"),
         json={"request": "Investigate overheating on CNC-042"},
     )
     assert started.status_code == 200, started.text
@@ -45,7 +42,7 @@ async def _post(
 ) -> tuple[int, str | None, str | None]:
     response = await client.post(
         f"/api/v1/approvals/{investigation_id}/{decision}",
-        headers=MANAGER,
+        headers=auth_headers("maintenance_manager"),
         json={"decision": decision},
     )
     payload = response.json()
@@ -270,7 +267,7 @@ async def test_authentication_precedes_overload(
                 )
                 forbidden = await client.post(
                     f"/api/v1/approvals/{started[0]}/reject",
-                    headers=ENGINEER,
+                    headers=auth_headers("engineer"),
                     json={"decision": "reject"},
                 )
                 assert anonymous.status_code == 401
@@ -462,10 +459,10 @@ async def test_reads_and_investigation_create_still_run_beside_admitted_approval
                 await asyncio.wait_for(ready.wait(), timeout=60)
                 created = await client.post(
                     "/api/v1/investigations",
-                    headers=ENGINEER,
+                    headers=auth_headers("engineer"),
                     json={"request": "Investigate overheating on CNC-042"},
                 )
-                listed = await client.get("/api/v1/equipment", headers=ENGINEER)
+                listed = await client.get("/api/v1/equipment", headers=auth_headers("engineer"))
                 assert created.status_code == 200
                 assert listed.status_code == 200
                 assert app.state.database.approval_admission.in_use == 7

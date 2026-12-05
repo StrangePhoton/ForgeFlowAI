@@ -14,9 +14,6 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 from tests.conftest import auth_headers
 
-MANAGER = auth_headers("maintenance_manager")
-ENGINEER = auth_headers("engineer")
-
 
 def _checked_out(database: Database) -> int:
     return int(database.engine.pool.checkedout())
@@ -41,7 +38,7 @@ def durable_settings(monkeypatch: pytest.MonkeyPatch, test_environment: None) ->
 async def _start(client: AsyncClient) -> str:
     started = await client.post(
         "/api/v1/investigations",
-        headers=ENGINEER,
+        headers=auth_headers("engineer"),
         json={"request": "Investigate overheating on CNC-042"},
     )
     assert started.status_code == 200, started.text
@@ -102,7 +99,7 @@ async def test_default_pool_approvals_stop_at_admission(
                     nonlocal overloads
                     response = await client.post(
                         f"/api/v1/approvals/{investigation_id}/approve",
-                        headers=MANAGER,
+                        headers=auth_headers("maintenance_manager"),
                         json={"decision": "approve"},
                     )
                     if response.status_code == 503:

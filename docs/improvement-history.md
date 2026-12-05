@@ -24,7 +24,7 @@ Finding IDs (for example `FF-01`) are stable identifiers assigned by the audit. 
 | --- | --- | --- | --- |
 | FF-01 | Equipment-scoped documentation retrieval | Implemented, verification outstanding (HTTP-to-pgvector path, Compose stack) | 1 |
 | FF-07 | Retrieval precision and prohibited-source evaluation gates | Implemented and verified | 1 |
-| FF-02 | Serialized approve and reject decisions | Implemented, PostgreSQL concurrency verified on a disposable database; approval admission admits 7 decisions on the default pool; mixed-workload exhaustion, process-kill recovery, and Windows Proactor production remain outstanding | 2 |
+| FF-02 | Serialized approve and reject decisions | Implemented, PostgreSQL concurrency verified on a disposable database; approval admission admits 7 decisions on the default pool; the first Linux CI run failed on collection-time tokens and that isolation correction is not a Linux CI pass; mixed-workload exhaustion, process-kill recovery, and Windows Proactor production remain outstanding | 2 |
 | FF-03 | Maker-checker policy for manager and admin self-approval | Planned | 2 |
 | FF-04 | Approval queue integrity and approver identity | Planned | 2 |
 | XR-01 | Drift detection for vendored LakeForge contracts | Planned | 4 |
@@ -396,3 +396,62 @@ Checked-out connections and permits were 0 afterwards. Eight simultaneous reject
 | `python -m evals` | Exit code 0. `task_completion_rate` 1.0. `retrieval_precision` 1.0 |
 
 The LakeForge contract test ran in this suite because `LAKEFORGE_ROOT` was set for the process. No test was skipped. FF-02 is not fully verified. No process was killed. Linux CI was not observed. This is not exactly-once execution, and approval admission is not global pool protection.
+
+### Linux CI authentication isolation
+
+Recorded on 2026-12-05 after the developer pushed `61a6aa551052fbe8168ece6abd1d79d720df3930`. GitHub Actions run `47469999609`, job Backend checks, failed on Ubuntu with Python 3.12.16. `tests/integration/test_approval_pool_capacity.py:47` received HTTP 401 `{"error":{"code":"unauthenticated","message":"Invalid access token"}}` while creating an investigation. Approval admission did not run. The job exited 1.
+
+The same log then reported `ValueError: I/O operation on closed file` from `logging.StreamHandler.emit`. The call stack was `persist_plant` logging `seed_persisted` during `seeded_plant` setup of a later parameter of the same test.
+
+#### Root cause
+
+Six test modules called `auth_headers()` while pytest imported them:
+
+- `tests/integration/test_approval_admission.py`
+- `tests/integration/test_approval_http.py`
+- `tests/integration/test_approval_pool_capacity.py`
+- `tests/integration/test_approval_postgres_recovery.py`
+- `tests/unit/test_approval_concurrency.py`
+- `tests/unit/test_approval_review.py`
+
+There were 15 such assignments, including function defaults bound to those tokens. Collection happens before the autouse `test_environment` fixture sets `FORGEFLOW_AUTH_SECRET` and clears the settings cache. `auth_headers()` signs with `get_settings()` at the moment it is called. `parse_token()` checks the HMAC against the settings active for the request. GitHub Actions does not set the test secret before collection, and the checkout has no `.env`, so collection used the default `Settings` secret. The fixture then installed a different secret. The already signed bearer token failed verification, and the request returned 401 before admission control.
+
+The local suite on this commit had passed when the process environment already held the same secret the fixture installs. Collection and request verification then agreed, so the defect stayed hidden. It is not dependent on Linux or on Python 3.12. Before this correction, a clean Windows Python 3.13 process with no `FORGEFLOW_AUTH_SECRET` failed `tests/unit/test_approval_concurrency.py::test_overlapping_approve_and_reject_resume_once` with `assert 401 == 200`. A separate process confirmed the response body was `Invalid access token`. The same test passed when the process secret matched the fixture secret, and it failed again when the process secret was different. The repository `.env` was not present and was not modified. Local secret values were not printed.
+
+#### Correction
+
+Those modules now call `auth_headers()` from the test body or from a helper invoked by the test, after `test_environment` has run. `tests/conftest.py` adds function-scoped `engineer_headers`, `manager_headers`, and `admin_headers` fixtures that depend on `test_environment`. No function default captures a token at import. Production token validation, HMAC verification, the default auth secret, and token lifetime are unchanged. The CI workflow was not given the test secret as a substitute fix.
+
+`tests/unit/test_auth_header_isolation.py` parses the test tree and fails if any module calls `auth_headers()` at import time, including a function default. The same module accepts fixture headers for engineer, manager, and admin, rejects a token signed under a different secret with 401 `Invalid access token`, and still returns 403 when an engineer approves. Existing approval tests still require 409 for a conflicting decision and 503 for admission overload.
+
+#### Secondary logging error
+
+`test_default_pool_approvals_stop_at_admission` requests `capsys`. `configure_logging` attaches a `StreamHandler` to the `sys.stdout` object it sees, which is pytest's capture stream for that test. Pytest closes the stream when the test ends and leaves the handler on the root logger. The next parameter's `seeded_plant` fixture logs `seed_persisted` into the closed stream. Alembic's own migration lines in that captured setup were written successfully; Alembic was not the component that raised.
+
+The sequence was reproduced locally without PostgreSQL: `create_app()` under `capsys`, then a following test log whose captured stderr contained `closed file`. An autouse fixture in `tests/conftest.py` now removes only root handlers whose stream is already closed, both before and after each test. Pytest capture stays enabled. Logging errors are not suppressed. Application security and audit logging is unchanged. `configure_logging` was not changed to follow the current `sys.stdout`; that would be a production logging change and was not authorized.
+
+`tests/unit/test_log_capture_lifecycle.py` covers the two-test sequence.
+
+#### Local regression verification
+
+Recorded on 2026-12-05 on Windows, Python 3.13.0, against a new disposable PostgreSQL 16 container published only on `127.0.0.1:5433`. `FORGEFLOW_ALLOW_DESTRUCTIVE_FIXTURES=1` and `LAKEFORGE_ROOT` were set for that process. `FORGEFLOW_AUTH_SECRET` was unset, so collection could not reuse the fixture secret. `PYTHONPATH` was unset. The repaired editable install was used. The mock provider was used. No paid API was called.
+
+| Check | Result |
+| --- | --- |
+| Same unit test with no initial auth secret, before the correction | 1 failed, exit code 1. `assert 401 == 200` |
+| Same response body, before the correction | `unauthenticated` / `Invalid access token` |
+| Same unit test with the process secret equal to the fixture secret, before the correction | 1 passed, exit code 0 |
+| Same unit test with a different process secret, before the correction | 1 failed, exit code 1 |
+| Affected modules, auth regression, logging regression, and security tests after the correction, no initial auth secret | 73 passed, exit code 0, 79.10s |
+| Each affected module in its own process, no initial auth secret | admission 10, HTTP 5, pool capacity 8, recovery 7, concurrency 10, review 15, header isolation 2; each exit code 0 |
+| `pytest` full suite, no initial auth secret | 242 passed, 0 failed, 0 skipped, exit code 0, 112.69s |
+| `ruff check forgeflow apps tests evals` | Exit code 0 |
+| `ruff format --check forgeflow apps tests evals` | Exit code 0, 172 files |
+| `mypy forgeflow apps evals` | Exit code 0, 118 files |
+| `python -m evals --output-dir evals/reports` | Exit code 0. `task_completion_rate` 1.0. `retrieval_precision` 1.0 |
+
+The pool-capacity matrix still admits 7 and returns 503 for every decision above 7, with no 409, 504, or pool timeout. The logging regression found no `closed file` error. Relative links in `README.md` and `docs/` were checked locally after this section was written.
+
+#### Verification still required
+
+The correction was executed on Windows with Python 3.13. An existing Linux Python 3.12 interpreter was present, but it did not have the project dependencies, and no new environment was created. Windows results do not establish that GitHub Actions on Ubuntu Python 3.12 will pass. FF-02 is not fully closed. Mixed-workload pool exhaustion, process-kill recovery, and Windows Proactor production remain outstanding. This is not exactly-once execution, and approval admission is not global pool protection.

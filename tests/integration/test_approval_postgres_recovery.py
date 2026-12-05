@@ -33,10 +33,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import auth_headers
 from tests.integration.conftest import apply_migrations
 
-MANAGER = auth_headers("maintenance_manager")
-ADMIN = auth_headers("admin")
-ENGINEER = auth_headers("engineer")
-
 
 def _pending(investigation_id: str) -> InvestigationResult:
     return InvestigationResult(
@@ -128,7 +124,7 @@ def durable_settings(monkeypatch: pytest.MonkeyPatch, test_environment: None) ->
 async def _start(client: AsyncClient) -> str:
     started = await client.post(
         "/api/v1/investigations",
-        headers=ENGINEER,
+        headers=auth_headers("engineer"),
         json={"request": "Investigate overheating on CNC-042"},
     )
     assert started.status_code == 200, started.text
@@ -145,7 +141,7 @@ async def _post(
 ) -> tuple[int, str | None]:
     response = await client.post(
         f"/api/v1/approvals/{investigation_id}/{action}",
-        headers=headers or MANAGER,
+        headers=headers or auth_headers("maintenance_manager"),
         json={"decision": action},
     )
     status = response.json().get("status")
@@ -271,7 +267,7 @@ async def test_terminal_checkpoint_is_not_attributed_to_the_recovery_actor(
                 row.status = pending.status
                 row.payload = pending.model_dump(mode="json")
                 await session.commit()
-            recovered = await _post(client, investigation_id, "reject", ADMIN)
+            recovered = await _post(client, investigation_id, "reject", auth_headers("admin"))
             assert recovered == (200, "completed")
             async with app.state.database.session_factory() as session:
                 audits = (
@@ -418,7 +414,7 @@ async def test_nested_approval_times_out_on_a_one_connection_pool(
             response = await asyncio.wait_for(
                 client.post(
                     "/api/v1/investigations",
-                    headers=ENGINEER,
+                    headers=auth_headers("engineer"),
                     json={"request": "Investigate overheating on CNC-042"},
                 ),
                 timeout=8,
@@ -469,7 +465,7 @@ async def test_a_held_lease_starves_another_investigation(
                 overloaded = await asyncio.wait_for(
                     client.post(
                         f"/api/v1/approvals/{second_id}/reject",
-                        headers=MANAGER,
+                        headers=auth_headers("maintenance_manager"),
                         json={"decision": "reject"},
                     ),
                     timeout=8,

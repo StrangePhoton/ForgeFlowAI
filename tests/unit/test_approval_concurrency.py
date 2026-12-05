@@ -25,9 +25,6 @@ from httpx import ASGITransport, AsyncClient
 from starlette.requests import Request
 from tests.conftest import auth_headers
 
-MANAGER = auth_headers("maintenance_manager")
-ENGINEER = auth_headers("engineer")
-
 
 def _fake_reader() -> InMemoryIndustrialReader:
     return InMemoryIndustrialReader(generate_plant(now=DEMO_CLOCK))
@@ -36,7 +33,7 @@ def _fake_reader() -> InMemoryIndustrialReader:
 async def _start(client: AsyncClient) -> str:
     started = await client.post(
         "/api/v1/investigations",
-        headers=ENGINEER,
+        headers=auth_headers("engineer"),
         json={"request": "Investigate overheating on CNC-042"},
     )
     assert started.status_code == 200
@@ -48,7 +45,7 @@ async def _start(client: AsyncClient) -> str:
 async def _post(client: AsyncClient, investigation_id: str, action: str) -> tuple[int, str | None]:
     response = await client.post(
         f"/api/v1/approvals/{investigation_id}/{action}",
-        headers=MANAGER,
+        headers=auth_headers("maintenance_manager"),
         json={"decision": action},
     )
     status = response.json().get("status")
@@ -207,7 +204,7 @@ async def test_unauthorized_decision_does_not_claim() -> None:
             investigation_id = await _start(client)
             denied = await client.post(
                 f"/api/v1/approvals/{investigation_id}/approve",
-                headers=ENGINEER,
+                headers=auth_headers("engineer"),
                 json={"decision": "approve"},
             )
             assert denied.status_code == 403
