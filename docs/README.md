@@ -8,6 +8,7 @@
 | [evaluation.md](evaluation.md) | `python -m evals` synthetic benchmark and retrieval gates |
 | [improvement-history.md](improvement-history.md) | Audit findings, implementation status, measurements, and verification records |
 | [learning/retrieval-scoping.md](learning/retrieval-scoping.md) | Equipment-scoped retrieval and evaluation architecture: algorithms, implementation, trade-offs, testing |
+| [learning/approval-concurrency-and-transaction-safety.md](learning/approval-concurrency-and-transaction-safety.md) | Approval leases, row locks, and what a failed resume retries |
 | [observability.md](observability.md) | OpenTelemetry, Prometheus, Grafana |
 | [demo.md](demo.md) | CNC-042 walkthrough and recording tips |
 | [screenshots/README.md](screenshots/README.md) | Which console images to capture and how |

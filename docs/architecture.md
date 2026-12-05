@@ -89,7 +89,7 @@ flowchart TB
 
 1. **The LLM is not a security boundary.** Authorization, write-action gating, and schema validation happen in application code.
 2. **External content is untrusted.** Manuals, telemetry labels, and tool payloads cannot override system instructions.
-3. **Write actions require deterministic policy plus human approval.** The graph interrupts and resumes from a checkpointer. `create_work_order` is idempotent.
+3. **Write actions require deterministic policy plus human approval.** The graph interrupts and resumes from a checkpointer. One pending investigation accepts one decision at a time ([ADR-009](adr/0009-approval-decision-serialization.md)). `create_work_order` is idempotent.
 4. **Critical model outputs are Pydantic models.** Plans, evidence, risk, and reports are not parsed from free-form prose.
 5. **Agent reasoning and tool execution stay separated.** The graph decides; MCP tools execute with explicit schemas and authz checks.
 6. **Failures are visible.** Insufficient evidence is a first-class outcome, not a confident hallucination.
@@ -137,13 +137,13 @@ Versioned under `/api/v1` (plus `/metrics`). The HTTP surface is:
 | GET | `/api/v1/investigations` | Investigations (PostgreSQL outside tests) |
 | GET | `/api/v1/investigations/{id}` | Last stored investigation result |
 | GET | `/api/v1/approvals` | Pending write approvals |
-| POST | `/api/v1/approvals/{id}/approve` | Resume and execute the protected write |
-| POST | `/api/v1/approvals/{id}/reject` | Resume without creating a work order |
+| POST | `/api/v1/approvals/{id}/approve` | Resume and execute the protected write. 409 if a decision is in progress. 503 if PostgreSQL approval admission is full |
+| POST | `/api/v1/approvals/{id}/reject` | Resume without creating a work order. 409 if a decision is in progress. 503 if PostgreSQL approval admission is full |
 | GET | `/api/v1/audit` | Recent security and workflow events |
 | GET | `/docs` | OpenAPI Swagger UI |
 | GET | `/openapi.json` | OpenAPI schema |
 
-Errors use `{ "error": { "code", "message", "details?" } }`. An investigation that cannot support a cause still returns HTTP 200 with `report.evidence_sufficient = false` and `status = completed`. A CNC-042 investigation that can support a cause returns HTTP 200 with `status = awaiting_approval` and no work order until approve.
+Errors use `{ "error": { "code", "message", "details?" } }`. An investigation that cannot support a cause still returns HTTP 200 with `report.evidence_sufficient = false` and `status = completed`. A CNC-042 investigation that can support a cause returns HTTP 200 with `status = awaiting_approval` and no work order until approve. A second decision after the result is stored returns 404. A decision that overlaps one already in progress returns 409 `conflict` and does not resume the graph. A PostgreSQL approval that cannot take an admission permit returns 503 `approval_overloaded` or, when the pool cannot serve one decision, 503 `approval_unavailable`. That response does not resume the graph. 401 and 403 are decided before admission. An admitted request can still receive 409. There is no `Retry-After` header. The in-memory store enforces that inside one process. PostgreSQL uses `SELECT ... FOR UPDATE NOWAIT` on the investigation row, so two sessions or two workers that share the database cannot both resume it. The row lock does not cover the checkpointer connection. Details: [ADR-009](adr/0009-approval-decision-serialization.md).
 
 `python -m evals` runs the in-memory plant against `evals/datasets/scenarios.json` and writes `evals/reports/latest.json` plus `latest.md`. Metrics come from that run only. See [evaluation.md](evaluation.md).
 

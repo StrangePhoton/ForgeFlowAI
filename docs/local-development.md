@@ -107,7 +107,7 @@ pytest
 python -m evals
 ```
 
-`tests/integration` talks to PostgreSQL when it is reachable and skips otherwise. Seeded CNC-042 assertions run in unit tests without a database. `python -m evals` writes `evals/reports/latest.json` and `latest.md` from a live mock run; see [evaluation.md](evaluation.md).
+`tests/integration` talks to PostgreSQL when it is reachable and skips otherwise. Tests that call `seeded_plant` reset that database. They require all of the following: `DATABASE_URL` names a loopback host, the live `current_database()` and `current_user` match that URL, and the process environment sets `FORGEFLOW_ALLOW_DESTRUCTIVE_FIXTURES=1`. The flag is not a product setting. It does not authorize a remote host. It does authorize a reset of the loopback database named by `DATABASE_URL`, including a local development database, so set it only for a database you can recreate. CI sets the flag for its ephemeral `forgeflow` service. Seeded CNC-042 assertions run in unit tests without a database. `python -m evals` writes `evals/reports/latest.json` and `latest.md` from a live mock run; see [evaluation.md](evaluation.md). The LakeForge file comparison runs when `LAKEFORGE_ROOT` points at a LakeForge checkout.
 
 ## Seed data
 

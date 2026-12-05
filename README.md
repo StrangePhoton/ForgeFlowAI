@@ -174,6 +174,14 @@ A December 2026 engineering audit produced a set of findings. Each is tracked wi
 
 Technical description: [Equipment-Scoped Retrieval and Evaluation Architecture](docs/learning/retrieval-scoping.md).
 
+**Serialized approval decisions (FF-02).** Implemented. Verification of the PostgreSQL row-lock path is outstanding.
+
+- **Problem.** Overlapping approve and reject requests could both observe `awaiting_approval` and both resume the graph. The work-order idempotency key collapsed duplicate work orders and did not keep the stored status or the audit events on one decision.
+- **Change.** The handler takes an exclusive lease before resume. The in-memory store uses a process-local claim set. PostgreSQL locks the investigation row with `FOR UPDATE NOWAIT` until the decision is stored or released. The loser receives HTTP 409 and does not resume. A decision that is already stored still returns HTTP 404. If resume fails before the graph commits a decision, the lease is released and a retry is allowed. If the graph or a work order has already committed, that outcome is stored and a conflicting retry is not accepted.
+- **Limits.** In-memory claims are not visible to a second process. The row lock does not cover the checkpointer connection. This is not exactly-once execution. Maker-checker policy (FF-03) and approval-queue schema work (FF-04) are unchanged. See [ADR-009](docs/adr/0009-approval-decision-serialization.md).
+
+Technical description: [Approval Concurrency and Transaction Safety](docs/learning/approval-concurrency-and-transaction-safety.md).
+
 ## Known limitations and roadmap
 
 Current limitations:
@@ -183,7 +191,7 @@ Current limitations:
 - LakeForge integration reads pinned snapshot files; there is no live query path.
 - Authentication uses demo accounts and HMAC bearer tokens. It is not a production identity provider, and `/metrics` is unauthenticated. See [SECURITY.md](SECURITY.md).
 
-Planned improvements from the audit include serialized approval decisions and approver integrity (FF-02 to FF-04), drift detection for vendored LakeForge contracts (XR-01), runtime and security hardening (FF-05, FF-06), and reproducible dependency builds (FF-09). These are not implemented. Status and scope: [docs/improvement-history.md](docs/improvement-history.md).
+Planned improvements from the audit include approver integrity (FF-03, FF-04), drift detection for vendored LakeForge contracts (XR-01), runtime and security hardening (FF-05, FF-06), and reproducible dependency builds (FF-09). FF-02 is implemented, with PostgreSQL verification outstanding. Status and scope: [docs/improvement-history.md](docs/improvement-history.md).
 
 ## Local checks (without Docker)
 

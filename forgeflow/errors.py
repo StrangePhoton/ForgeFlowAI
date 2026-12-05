@@ -35,6 +35,27 @@ class NotFoundError(ForgeFlowError):
         super().__init__(message, code="not_found", status_code=404)
 
 
+class ConflictError(ForgeFlowError):
+    """The request conflicts with a decision already in progress."""
+
+    def __init__(self, message: str = "Conflict") -> None:
+        super().__init__(message, code="conflict", status_code=409)
+
+
+class ApprovalOverloadedError(ForgeFlowError):
+    """PostgreSQL approval admission is full. The graph was not started."""
+
+    def __init__(self, message: str = "Approval processing is at capacity") -> None:
+        super().__init__(message, code="approval_overloaded", status_code=503)
+
+
+class ApprovalUnavailableError(ForgeFlowError):
+    """The SQLAlchemy pool cannot serve one approval without circular waiting."""
+
+    def __init__(self, message: str = "Approval processing is unavailable") -> None:
+        super().__init__(message, code="approval_unavailable", status_code=503)
+
+
 class ToolValidationError(ForgeFlowError):
     """MCP tool arguments failed schema validation."""
 

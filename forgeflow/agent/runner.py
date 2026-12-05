@@ -1,8 +1,9 @@
 """Run a single investigation through the compiled LangGraph workflow."""
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from time import perf_counter
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from langgraph.checkpoint.memory import MemorySaver
@@ -27,6 +28,23 @@ from forgeflow.mcp.runtime import McpToolGateway
 from forgeflow.observability.metrics import record_agent_run, record_approval_request
 
 _tracer = trace.get_tracer("forgeflow")
+
+CheckpointKind = Literal["resumable", "terminal", "incomplete"]
+
+
+@dataclass(frozen=True)
+class CheckpointView:
+    """What an approval handler may safely do with one graph checkpoint.
+
+    ``resumable`` is an open interrupt and no work order. ``terminal`` is a
+    finished run whose ``run_status`` is already ``completed`` or ``rejected``.
+    ``incomplete`` is everything else, including a non-empty ``next`` with no
+    interrupt. Presentation-layer status normalization is not used here.
+    """
+
+    kind: CheckpointKind
+    result: InvestigationResult | None = None
+    has_work_order: bool = False
 
 
 class InvestigationRunner:
@@ -90,6 +108,43 @@ class InvestigationRunner:
             config,
             request,
         )
+
+    async def checkpoint_view(self, investigation_id: str) -> CheckpointView:
+        """Classify the checkpoint without treating unknown statuses as success."""
+        config = {"configurable": {"thread_id": investigation_id}}
+        snapshot = await self._graph.aget_state(config)
+        values = dict(snapshot.values or {})
+        if not values:
+            return CheckpointView("incomplete")
+        has_work_order = bool(values.get("work_order"))
+        if _interrupt_payload(snapshot) is not None and not has_work_order:
+            return CheckpointView("resumable")
+        pending = tuple(getattr(snapshot, "next", ()) or ())
+        raw_status = values.get("run_status")
+        status = raw_status if isinstance(raw_status, str) else ""
+        finished = (
+            _interrupt_payload(snapshot) is None
+            and not pending
+            and status in {"completed", "rejected"}
+            and not (status == "rejected" and has_work_order)
+        )
+        if not finished:
+            return CheckpointView("incomplete", has_work_order=has_work_order)
+        request = str(values.get("request") or "")
+        result = _result_from_terminal_values(values, investigation_id, request, status)
+        return CheckpointView("terminal", result=result, has_work_order=has_work_order)
+
+    async def committed_outcome(self, investigation_id: str) -> InvestigationResult | None:
+        """Return a finished checkpoint, or None when the run is not terminal.
+
+        None means either the interrupt is still open or the checkpoint is
+        incomplete. It is not permission to apply a conflicting decision when a
+        work order already exists.
+        """
+        view = await self.checkpoint_view(investigation_id)
+        if view.kind != "terminal":
+            return None
+        return view.result
 
     async def _observe(
         self,
@@ -176,6 +231,34 @@ def _interrupt_from_values(raw: dict[str, Any]) -> dict[str, Any] | None:
             if isinstance(value, dict):
                 return value
     return None
+
+
+def _result_from_terminal_values(
+    values: dict[str, Any],
+    thread_id: str,
+    request: str,
+    status: str,
+) -> InvestigationResult:
+    """Build a result from a checkpoint that is already terminal.
+
+    ``status`` is stored as given. Unknown values are not rewritten to completed.
+    """
+    work_order = None
+    if values.get("work_order"):
+        work_order = WorkOrderOut.model_validate(values["work_order"])
+    return InvestigationResult(
+        request=request,
+        equipment_code=values.get("equipment_code"),
+        plan=InvestigationPlan.model_validate(values.get("plan") or {}),
+        evidence=EvidenceBundle.model_validate(values.get("evidence") or {}),
+        report=InvestigationReport.model_validate(
+            values.get("report") or {"title": "Investigation", "summary": ""}
+        ),
+        status=status,  # type: ignore[arg-type]
+        investigation_id=thread_id,
+        approval=None,
+        work_order=work_order,
+    )
 
 
 def _interrupt_payload(snapshot: Any) -> dict[str, Any] | None:

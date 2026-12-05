@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from forgeflow.approval_admission import ApprovalAdmission
 from forgeflow.config import Settings
 
 
@@ -34,6 +35,10 @@ class Database:
         self.session_factory: async_sessionmaker[AsyncSession] = async_sessionmaker(
             self.engine,
             expire_on_commit=False,
+        )
+        self.approval_admission = ApprovalAdmission(
+            settings.database_pool_size,
+            settings.database_max_overflow,
         )
 
     async def ping(self) -> None:

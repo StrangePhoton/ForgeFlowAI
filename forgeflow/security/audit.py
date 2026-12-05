@@ -1,5 +1,6 @@
 """Security audit log. Secrets are never stored."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -82,6 +83,10 @@ class AuditLog:
         self._events.append(event)
         return event
 
+    async def record_all(self, events: Sequence[AuditEvent]) -> None:
+        """Append every event before the next await point."""
+        self._events.extend(events)
+
     async def list(
         self,
         *,
@@ -156,6 +161,30 @@ class PostgresAuditLog:
             )
             await session.commit()
         return event
+
+    async def record_all(self, events: Sequence[AuditEvent]) -> None:
+        if not events:
+            return
+        async with self._session_factory() as session:
+            session.add_all(
+                AuditEventRow(
+                    id=event.id,
+                    occurred_at=event.occurred_at,
+                    event_type=event.event_type,
+                    status=event.status,
+                    username=event.username,
+                    role=event.role,
+                    actor_id=event.actor_id,
+                    tool_name=event.tool_name,
+                    resource_type=event.resource_type,
+                    resource_id=event.resource_id,
+                    request_id=event.request_id,
+                    investigation_id=event.investigation_id,
+                    details=dict(event.details),
+                )
+                for event in events
+            )
+            await session.commit()
 
     async def list(
         self,
